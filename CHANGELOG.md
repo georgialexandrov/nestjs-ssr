@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.5
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.4...v0.4.5)
+
+### 📦 Build
+
+- **deps:** Merge Dependabot updates ([#187](https://github.com/georgialexandrov/nestjs-ssr/pull/187))
+
+### 🏡 Chore
+
+- **ci:** Release v0.4.5-rc.1 ([268cae0](https://github.com/georgialexandrov/nestjs-ssr/commit/268cae0))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.5-rc.1
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.4...v0.4.5-rc.1)
