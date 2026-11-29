@@ -84,6 +84,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "react-dom"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7.0 ships no programmatic compiler API, which the Nest CLI
+      # needs for the example app; revisit when 7.1 lands
+      - dependency-name: "typescript"
+        versions: [">=7.0.0 <7.1.0"]
 
   # Update GitHub Actions
   - package-ecosystem: "github-actions"
@@ -101,3 +105,8 @@ updates:
       - "ci"
       - "automated"
       - "github-actions"
+    groups:
+      # All codeql-action steps must run the same version
+      codeql:
+        patterns:
+          - "github/codeql-action*"
