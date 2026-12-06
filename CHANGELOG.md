@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.4.6
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.5...v0.4.6)
+
+### 🩹 Fixes
+
+- **cli:** Don't leave a hole in imports after a trailing comma ([8726c3f](https://github.com/georgialexandrov/nestjs-ssr/commit/8726c3f))
+- **cli:** Init no longer fails on pnpm 12 Nest 11 apps or hangs in pnpm exec ([6309af4](https://github.com/georgialexandrov/nestjs-ssr/commit/6309af4))
+- **ci:** Pass the changelog range end explicitly so a verified RC can go stable ([53d06bf](https://github.com/georgialexandrov/nestjs-ssr/commit/53d06bf))
+
+### 📖 Documentation
+
+- Write down the release checks and the setups they cover ([4d29fff](https://github.com/georgialexandrov/nestjs-ssr/commit/4d29fff))
+
+### 📦 Build
+
+- **deps:** Bump minor and patch versions across the workspace ([2bda319](https://github.com/georgialexandrov/nestjs-ssr/commit/2bda319))
+- **deps:** Drop citty, consola and escape-html ([4b40557](https://github.com/georgialexandrov/nestjs-ssr/commit/4b40557))
+
+### 🏡 Chore
+
+- **ci:** Release v0.4.6-rc.1 ([7557af3](https://github.com/georgialexandrov/nestjs-ssr/commit/7557af3))
+- **ci:** Release v0.4.6-rc.2 ([47bc471](https://github.com/georgialexandrov/nestjs-ssr/commit/47bc471))
+- **ci:** Release v0.4.6-rc.3 ([ecd0635](https://github.com/georgialexandrov/nestjs-ssr/commit/ecd0635))
+
+### ✅ Tests
+
+- Gate every push on real apps, not unit tests ([3874d2e](https://github.com/georgialexandrov/nestjs-ssr/commit/3874d2e))
+- **examples:** Wait for the server render after a view edit ([0c23895](https://github.com/georgialexandrov/nestjs-ssr/commit/0c23895))
+- **cli:** Scaffold latest-CLI apps in a private temp directory ([cd4cbbf](https://github.com/georgialexandrov/nestjs-ssr/commit/cd4cbbf))
+- **cli:** Cover init under pnpm's build approval and in a real terminal ([197c781](https://github.com/georgialexandrov/nestjs-ssr/commit/197c781))
+- **cli:** Check every supported setup from one scenario list ([6c6f81c](https://github.com/georgialexandrov/nestjs-ssr/commit/6c6f81c))
+
+### 🤖 CI
+
+- Never publish a version that has not worked as published ([503d191](https://github.com/georgialexandrov/nestjs-ssr/commit/503d191))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.6-rc.3
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.6-rc.2...v0.4.6-rc.3)
