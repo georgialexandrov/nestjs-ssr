@@ -1,6 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { box, select, term } from '../terminal';
+import { box, ownsTerminal, select, term } from '../terminal';
 
 const OPTIONS = [
   { value: 'string', label: 'String', hint: 'one complete response' },
@@ -87,5 +87,31 @@ describe('term', () => {
     expect(out.mock.calls.flat().join(' ')).toContain(
       'View updated without restarting Nest',
     );
+  });
+});
+
+describe('ownsTerminal', () => {
+  it('is true in the foreground process group', () => {
+    expect(ownsTerminal(() => ' 4242  4242\n', 'linux')).toBe(true);
+  });
+
+  it('is false outside it, where a prompt would wait forever', () => {
+    // pnpm 12 on Linux: pnpm holds the terminal (1278), the child has its own group.
+    expect(ownsTerminal(() => ' 1278  1304\n', 'linux')).toBe(false);
+  });
+
+  it('keeps asking when it cannot tell', () => {
+    expect(ownsTerminal(() => '    0 15810\n', 'darwin')).toBe(true);
+    expect(ownsTerminal(() => '', 'linux')).toBe(true);
+    expect(
+      ownsTerminal(() => {
+        throw new Error('ps: not found');
+      }, 'linux'),
+    ).toBe(true);
+    expect(ownsTerminal(() => ' 1 2', 'win32')).toBe(true);
+  });
+
+  it('reads the real process without throwing', () => {
+    expect(typeof ownsTerminal()).toBe('boolean');
   });
 });

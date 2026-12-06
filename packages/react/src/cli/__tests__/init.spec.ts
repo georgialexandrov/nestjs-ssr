@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const cli = vi.hoisted(() => ({
-  command: null as null | { run: (context: { args: any }) => void },
+  command: null as null | { run: (context: { args: any }) => unknown },
   runMain: vi.fn(),
 }));
 
@@ -42,11 +42,17 @@ vi.mock('../command', () => ({
   runMain: cli.runMain,
 }));
 
-vi.mock('../terminal', () => ({
-  term: mockedConsola,
+const prompt = vi.hoisted(() => ({
+  ownsTerminal: vi.fn(() => true),
   select: vi.fn(
     async (_message: string, _options: unknown, initial: string) => initial,
   ),
+}));
+
+vi.mock('../terminal', () => ({
+  term: mockedConsola,
+  select: prompt.select,
+  ownsTerminal: prompt.ownsTerminal,
 }));
 
 describe('init CLI', () => {
@@ -169,7 +175,7 @@ export class AppModule {}
   ) {
     expect(cli.command).toBeTruthy();
     process.chdir(projectDir);
-    cli.command!.run({
+    return cli.command!.run({
       args: {
         force: false,
         views: 'src/views',
@@ -409,7 +415,7 @@ export class AppModule {}
     const log = join(bin, 'calls.log');
     writeFileSync(
       join(bin, 'pnpm'),
-      `#!/bin/sh\necho "$@" >> "${log}"\nexit ${exitCode}\n`,
+      `#!/bin/sh\necho "$@" >> "${log}"\necho "strict-dep-builds=$PNPM_CONFIG_STRICT_DEP_BUILDS" >> "${log}"\nexit ${exitCode}\n`,
       { mode: 0o755 },
     );
     const path = process.env.PATH;
@@ -450,10 +456,55 @@ export class AppModule {}
         const message = String(mockedConsola.error.mock.calls.at(-1)?.[0]);
         expect(message).toContain('installing dependencies failed');
         expect(message).toContain('pnpm add -D ');
-        expect(message).toContain('pnpm approve-builds');
+        expect(message).toContain('minimumReleaseAge');
       });
     },
   );
+
+  it.skipIf(process.platform === 'win32')(
+    "does not fail on an unapproved build script elsewhere in the app (a Nest 11 app's own Jest brings @parcel/watcher)",
+    () => {
+      withFakePnpm(0, (log) => {
+        runInit(createProject(), { 'skip-install': false });
+        const calls = readFileSync(log, 'utf-8');
+        expect(calls).toContain('add ');
+        expect(calls).not.toMatch(/strict-dep-builds=(?!false)/);
+      });
+    },
+  );
+
+  describe('render mode prompt in a terminal', () => {
+    const stdinIsTTY = process.stdin.isTTY;
+    beforeEach(() => {
+      process.stdin.isTTY = true;
+      prompt.select.mockClear();
+      prompt.ownsTerminal.mockReset().mockReturnValue(true);
+    });
+    afterEach(() => {
+      process.stdin.isTTY = stdinIsTTY;
+    });
+
+    it('asks, and writes the chosen mode', async () => {
+      prompt.select.mockResolvedValueOnce('stream');
+      const projectDir = createProject();
+      await runInit(projectDir);
+      expect(prompt.select).toHaveBeenCalledOnce();
+      expect(read(projectDir, 'src/app.module.ts')).toContain("mode: 'stream'");
+    });
+
+    it('does not ask when keystrokes cannot reach init (pnpm exec on Linux), and says how to choose', async () => {
+      prompt.ownsTerminal.mockReturnValue(false);
+      const projectDir = createProject();
+      await runInit(projectDir);
+      expect(prompt.select).not.toHaveBeenCalled();
+      expect(mockedConsola.info).toHaveBeenCalledWith(
+        expect.stringContaining('--mode stream'),
+      );
+      expect(read(projectDir, 'src/app.module.ts')).not.toContain(
+        "mode: 'stream'",
+      );
+    });
+  });
 
   it('configures stream mode when asked', () => {
     const projectDir = createProject();
