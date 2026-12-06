@@ -9,8 +9,8 @@ packages:
 overrides:
   '@nestjs-ssr/react': link:packages/react
   # Security patches for transitive/auto-installed optional peers. None of these
-  # ship in the published package (its dependencies are citty, consola, devalue
-  # and escape-html); they are pinned so the repo's own tree audits clean.
+  # ship in the published package (its only dependency is devalue); they are
+  # pinned so the repo's own tree audits clean.
   # Exact pins. minimumReleaseAge (above) is 10080, so a range would resolve
   # to a release too new to install. Bump these as newer patches mature.
   '@fastify/static': '10.1.5'
