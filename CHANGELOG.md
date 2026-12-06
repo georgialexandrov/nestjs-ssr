@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.4.6-rc.2
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.6-rc.1...v0.4.6-rc.2)
+
+### 🩹 Fixes
+
+- **cli:** Init no longer fails on pnpm 12 Nest 11 apps or hangs in pnpm exec ([6309af4](https://github.com/georgialexandrov/nestjs-ssr/commit/6309af4))
+
+### 📖 Documentation
+
+- Write down the release checks and the setups they cover ([4d29fff](https://github.com/georgialexandrov/nestjs-ssr/commit/4d29fff))
+
+### ✅ Tests
+
+- **cli:** Cover init under pnpm's build approval and in a real terminal ([197c781](https://github.com/georgialexandrov/nestjs-ssr/commit/197c781))
+- **cli:** Check every supported setup from one scenario list ([6c6f81c](https://github.com/georgialexandrov/nestjs-ssr/commit/6c6f81c))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.6-rc.1
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.5...v0.4.6-rc.1)
