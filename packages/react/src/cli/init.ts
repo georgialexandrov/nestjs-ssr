@@ -12,7 +12,7 @@ import { join, resolve, dirname, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { defineCommand, runMain } from './command.js';
-import { select, term } from './terminal.js';
+import { ownsTerminal, select, term } from './terminal.js';
 import { runDev } from './dev';
 import { configureNestCliForSwc, getSwcRcConfig } from './swc-support.js';
 import {
@@ -230,10 +230,16 @@ const main = defineCommand({
     const packageManager = detectPackageManager(cwd, args.pm);
     const failedInstalls: string[] = [];
     const run = (script: string) => runScriptCommand(packageManager, script);
-    const interactive = !args.yes && Boolean(process.stdin.isTTY);
+    const wantsPrompt = !args.yes && Boolean(process.stdin.isTTY) && !args.mode;
     let ssrMode: 'string' | 'stream' =
       args.mode === 'stream' ? 'stream' : 'string';
-    if (interactive && !args.mode) {
+    if (wantsPrompt && !ownsTerminal()) {
+      // A terminal that cannot deliver the answer (`pnpm exec` on Linux):
+      // asking would hang, so take the default and say how to change it.
+      term.info(
+        'Rendering pages as a string (the default). This terminal does not pass keyboard input to init; use --mode stream for streaming.',
+      );
+    } else if (wantsPrompt) {
       const answer = await select(
         'How should pages be rendered?',
         [
@@ -1001,6 +1007,15 @@ export default defineConfig(({ isSsrBuild }) => ({
 
         // Detect package manager
 
+        // pnpm 11+ fails any install while a dependency's build script is
+        // unapproved, even one init did not add: a Nest 11 app's own Jest
+        // brings @parcel/watcher. Non-strict keeps pnpm's decision (the
+        // script still does not run, and pnpm lists it) without failing.
+        const installEnv =
+          packageManager === 'pnpm'
+            ? { ...process.env, PNPM_CONFIG_STRICT_DEP_BUILDS: 'false' }
+            : process.env;
+
         if (missingDeps.length > 0) {
           term.info(`Missing dependencies: ${missingDeps.join(', ')}`);
 
@@ -1014,6 +1029,7 @@ export default defineConfig(({ isSsrBuild }) => ({
             execSync(installCmd, {
               cwd,
               stdio: 'inherit',
+              env: installEnv,
             });
             term.success('Dependencies installed!');
           } catch {
@@ -1034,6 +1050,7 @@ export default defineConfig(({ isSsrBuild }) => ({
             execSync(installDevCmd, {
               cwd,
               stdio: 'inherit',
+              env: installEnv,
             });
             term.success('Dev dependencies installed!');
           } catch {
@@ -1061,9 +1078,8 @@ export default defineConfig(({ isSsrBuild }) => ({
           ...(packageManager === 'pnpm'
             ? [
                 '',
-                'pnpm 11+ fails an install when a dependency has an unapproved',
-                'build script (run `pnpm approve-builds`), and holds back',
-                'releases younger than minimumReleaseAge (a day by default).',
+                'pnpm 11+ holds back releases younger than minimumReleaseAge',
+                '(a day by default).',
               ]
             : []),
         ].join('\n'),

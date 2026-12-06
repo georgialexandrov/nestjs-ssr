@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { styleText } from 'node:util';
 
@@ -99,5 +100,32 @@ export async function select<V extends string>(
     }
   } finally {
     rl.close();
+  }
+}
+
+/**
+ * Whether keystrokes reach this process. Only the terminal's foreground
+ * process group receives input; a process outside it waits forever on a
+ * prompt. pnpm 12's Linux binary starts `pnpm exec` children in a process
+ * group of their own, so init run that way must not ask.
+ *
+ * Unknown (Windows, no `ps`, no controlling terminal) counts as yes: the
+ * prompt behaves as it always has there.
+ */
+export function ownsTerminal(
+  readGroups: () => string = () =>
+    execFileSync('ps', ['-o', 'tpgid=,pgid=', '-p', String(process.pid)], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }),
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === 'win32') return true;
+  try {
+    const [foreground, own] = readGroups().trim().split(/\s+/).map(Number);
+    if (!(foreground > 0) || !(own > 0)) return true;
+    return foreground === own;
+  } catch {
+    return true;
   }
 }
