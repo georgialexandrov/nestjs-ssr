@@ -174,10 +174,7 @@
     }
   },
   "dependencies": {
-    "citty": "0.2.2",
-    "consola": "3.4.2",
-    "devalue": "6.0.4",
-    "escape-html": "1.0.3"
+    "devalue": "6.0.4"
   },
   "devDependencies": {
     "@fastify/static": "10.1.11",
@@ -194,7 +191,6 @@
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
     "@types/autocannon": "7.12.7",
-    "@types/escape-html": "1.0.4",
     "@types/express": "5.0.6",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",

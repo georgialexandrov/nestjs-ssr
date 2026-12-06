@@ -1,6 +1,6 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { uneval } from 'devalue';
-import escapeHtml from 'escape-html';
+import { escapeHtml } from './escape-html';
 import type { TemplateParts, HeadData } from '../interfaces';
 import type { NestSsrProjectPaths } from '../config/nest-project-paths.interface';
 import { SSR_PROJECT_PATHS } from '../config/nest-project-resolver';
@@ -367,7 +367,7 @@ window.__LAYOUTS__ = ${uneval(layoutMetadata)};${headLine}
    * Build HTML head tags from HeadData
    *
    * Generates title, meta tags, and link tags for SEO and page metadata.
-   * Safely escapes content using escape-html to prevent XSS.
+   * Safely escapes content with escapeHtml (escape-html.ts) to prevent XSS.
    */
   buildHeadTags(head?: HeadData): string {
     if (!head) {

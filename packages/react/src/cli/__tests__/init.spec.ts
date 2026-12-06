@@ -34,7 +34,7 @@ const mockedConsola = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
-vi.mock('citty', () => ({
+vi.mock('../command', () => ({
   defineCommand: vi.fn((command) => {
     cli.command = command;
     return command;
@@ -42,8 +42,11 @@ vi.mock('citty', () => ({
   runMain: cli.runMain,
 }));
 
-vi.mock('consola', () => ({
-  consola: mockedConsola,
+vi.mock('../terminal', () => ({
+  term: mockedConsola,
+  select: vi.fn(
+    async (_message: string, _options: unknown, initial: string) => initial,
+  ),
 }));
 
 describe('init CLI', () => {

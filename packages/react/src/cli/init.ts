@@ -11,8 +11,8 @@ import {
 import { join, resolve, dirname, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
-import { consola } from 'consola';
-import { defineCommand, runMain } from 'citty';
+import { defineCommand, runMain } from './command.js';
+import { select, term } from './terminal.js';
 import { runDev } from './dev';
 import { configureNestCliForSwc, getSwcRcConfig } from './swc-support.js';
 import {
@@ -208,7 +208,7 @@ const main = defineCommand({
         viewsDir: args.views,
       });
     } catch (error) {
-      consola.error((error as Error).message);
+      term.error((error as Error).message);
       process.exit(1);
     }
 
@@ -234,9 +234,9 @@ const main = defineCommand({
     let ssrMode: 'string' | 'stream' =
       args.mode === 'stream' ? 'stream' : 'string';
     if (interactive && !args.mode) {
-      const answer = await consola.prompt('How should pages be rendered?', {
-        type: 'select',
-        options: [
+      const answer = await select(
+        'How should pages be rendered?',
+        [
           {
             value: 'string',
             label: 'String',
@@ -248,9 +248,8 @@ const main = defineCommand({
             hint: 'renderToPipeableStream: faster first byte, Suspense',
           },
         ],
-        initial: 'string',
-        cancel: 'default',
-      });
+        'string',
+      );
       ssrMode = answer === 'stream' ? 'stream' : 'string';
     }
     const withExamples = args.examples !== false;
@@ -274,14 +273,14 @@ const main = defineCommand({
     const nestBuildCommand =
       projectName !== 'default' ? `nest build ${projectName}` : 'nest build';
 
-    consola.box('@nestjs-ssr/react initialization');
-    consola.start('Setting up your NestJS SSR React project...\n');
+    term.box('@nestjs-ssr/react initialization');
+    term.start('Setting up your NestJS SSR React project...\n');
 
     // Validate this is a NestJS project
     const packageJsonRaw = readFileIfExists(packageJsonPath);
     if (packageJsonRaw === null) {
-      consola.error('No package.json found in current directory');
-      consola.info('Please run this command from your NestJS project root');
+      term.error('No package.json found in current directory');
+      term.info('Please run this command from your NestJS project root');
       process.exit(1);
     }
 
@@ -306,21 +305,21 @@ const main = defineCommand({
       const missingNestDeps = requiredNestDeps.filter((dep) => !allDeps[dep]);
 
       if (missingNestDeps.length > 0) {
-        consola.error(
+        term.error(
           'This does not appear to be a NestJS project. Missing packages:',
         );
-        consola.info(`  ${missingNestDeps.join(', ')}`);
-        consola.info('\nPlease install NestJS first:');
-        consola.info(
+        term.info(`  ${missingNestDeps.join(', ')}`);
+        term.info('\nPlease install NestJS first:');
+        term.info(
           '  npm install @nestjs/core @nestjs/common @nestjs/platform-express',
         );
-        consola.info('\nOr create a new NestJS project:');
-        consola.info('  npm i -g @nestjs/cli');
-        consola.info('  nest new my-project');
+        term.info('\nOr create a new NestJS project:');
+        term.info('  npm i -g @nestjs/cli');
+        term.info('  nest new my-project');
         process.exit(1);
       }
     } catch (error) {
-      consola.error('Failed to validate package.json:', error);
+      term.error('Failed to validate package.json:', error);
       process.exit(1);
     }
 
@@ -334,21 +333,21 @@ const main = defineCommand({
     );
 
     if (!templateDir) {
-      consola.error('Failed to locate template files');
-      consola.info('Searched:', templateLocations);
+      term.error('Failed to locate template files');
+      term.info('Searched:', templateLocations);
       process.exit(1);
     }
 
     // Check that tsconfig.json exists - we don't create it
     const tsconfigRaw = readFileIfExists(tsconfigPath);
     if (tsconfigRaw === null) {
-      consola.error('No tsconfig.json found in project root');
-      consola.info('Please create a tsconfig.json file first');
+      term.error('No tsconfig.json found in project root');
+      term.info('Please create a tsconfig.json file first');
       process.exit(1);
     }
 
     // 1. Copy entry-client.tsx to views directory
-    consola.start('Creating entry-client.tsx...');
+    term.start('Creating entry-client.tsx...');
     const entryClientSrc = join(templateDir, 'entry-client.tsx');
     const entryClientDest = join(viewsDirAbs, 'entry-client.tsx');
 
@@ -356,35 +355,35 @@ const main = defineCommand({
     mkdirSync(viewsDirAbs, { recursive: true });
 
     if (copyFileIfAbsent(entryClientSrc, entryClientDest, args.force)) {
-      consola.success(`Created ${viewsDirRel}/entry-client.tsx`);
+      term.success(`Created ${viewsDirRel}/entry-client.tsx`);
     } else {
-      consola.warn(
+      term.warn(
         `${viewsDirRel}/entry-client.tsx already exists (use --force to overwrite)`,
       );
     }
 
     // 2. Copy entry-server.tsx to views directory
-    consola.start('Creating entry-server.tsx...');
+    term.start('Creating entry-server.tsx...');
     const entryServerSrc = join(templateDir, 'entry-server.tsx');
     const entryServerDest = join(viewsDirAbs, 'entry-server.tsx');
 
     if (copyFileIfAbsent(entryServerSrc, entryServerDest, args.force)) {
-      consola.success(`Created ${viewsDirRel}/entry-server.tsx`);
+      term.success(`Created ${viewsDirRel}/entry-server.tsx`);
     } else {
-      consola.warn(
+      term.warn(
         `${viewsDirRel}/entry-server.tsx already exists (use --force to overwrite)`,
       );
     }
 
     // 3. Copy index.html template to views directory
-    consola.start('Creating index.html...');
+    term.start('Creating index.html...');
     const indexHtmlSrc = join(templateDir, 'index.html');
     const indexHtmlDest = join(viewsDirAbs, 'index.html');
 
     if (copyFileIfAbsent(indexHtmlSrc, indexHtmlDest, args.force)) {
-      consola.success(`Created ${viewsDirRel}/index.html`);
+      term.success(`Created ${viewsDirRel}/index.html`);
     } else {
-      consola.warn(
+      term.warn(
         `${viewsDirRel}/index.html already exists (use --force to overwrite)`,
       );
     }
@@ -396,7 +395,7 @@ const main = defineCommand({
       for (const file of ['layout.tsx', 'welcome.tsx']) {
         const dest = join(viewsDirAbs, file);
         if (copyFileIfAbsent(join(starterDir, file), dest, false)) {
-          consola.success(`Created ${viewsDirRel}/${file}`);
+          term.success(`Created ${viewsDirRel}/${file}`);
         }
       }
       const controllerDest = join(sourceRoot, 'welcome.controller.ts');
@@ -407,34 +406,34 @@ const main = defineCommand({
       ).replace("from './views/welcome'", `from '${viewsImport}'`);
       if (writeFileIfAbsent(controllerDest, controllerSource)) {
         welcomeControllerCreated = true;
-        consola.success(
+        term.success(
           `Created ${relative(cwd, controllerDest).replace(/\\/g, '/')}`,
         );
       }
     }
 
     // 4. Update/create vite.config.ts
-    consola.start('Configuring vite.config.ts...');
+    term.start('Configuring vite.config.ts...');
     // A .js config is a different path from the .ts one we would write, so it
     // still needs its own probe; the .ts path is not checked here — the
     // exclusive write below reports whether it already existed.
     const viteConfigJs = join(projectRoot, 'vite.config.js');
     const printManualViteConfig = () => {
-      consola.warn('vite.config already exists');
-      consola.info('Please manually add to your Vite config:');
-      consola.log("  import { resolve } from 'path';");
-      consola.log('  server: {');
-      consola.log(`    port: ${vitePort},`);
-      consola.log('    strictPort: true,');
-      consola.log(`    hmr: { port: ${vitePort} },`);
-      consola.log('  },');
-      consola.log('  build: {');
-      consola.log('    rollupOptions: {');
-      consola.log(
+      term.warn('vite.config already exists');
+      term.info('Please manually add to your Vite config:');
+      term.log("  import { resolve } from 'path';");
+      term.log('  server: {');
+      term.log(`    port: ${vitePort},`);
+      term.log('    strictPort: true,');
+      term.log(`    hmr: { port: ${vitePort} },`);
+      term.log('  },');
+      term.log('  build: {');
+      term.log('    rollupOptions: {');
+      term.log(
         `      input: { client: resolve(${configDirExpr}, '${viewsDirRel}/entry-client.tsx') }`,
       );
-      consola.log('    }');
-      consola.log('  }');
+      term.log('    }');
+      term.log('  }');
     };
 
     if (existsSync(viteConfigJs)) {
@@ -484,14 +483,14 @@ export default defineConfig(({ isSsrBuild }) => ({
 }));
 `;
       if (writeFileIfAbsent(viteConfigPath, viteConfig)) {
-        consola.success(`Created ${relative(cwd, viteConfigPath)}`);
+        term.success(`Created ${relative(cwd, viteConfigPath)}`);
       } else {
         printManualViteConfig();
       }
     }
 
     // 5. Update tsconfig.json
-    consola.start('Configuring tsconfig.json...');
+    term.start('Configuring tsconfig.json...');
     try {
       interface TsConfig {
         compilerOptions?: {
@@ -567,16 +566,16 @@ export default defineConfig(({ isSsrBuild }) => ({
 
       if (updated) {
         writeFileSync(tsconfigPath, JSON.stringify(tsconfig, null, 2));
-        consola.success('Updated tsconfig.json');
+        term.success('Updated tsconfig.json');
       } else {
-        consola.info('tsconfig.json already configured');
+        term.info('tsconfig.json already configured');
       }
     } catch (error) {
-      consola.error('Failed to update tsconfig.json:', error);
+      term.error('Failed to update tsconfig.json:', error);
     }
 
     // 5.5. Update/create tsconfig.build.json
-    consola.start('Configuring tsconfig.build.json...');
+    term.start('Configuring tsconfig.build.json...');
     try {
       interface TsConfigBuild {
         extends?: string;
@@ -630,16 +629,16 @@ export default defineConfig(({ isSsrBuild }) => ({
           tsconfigBuildPath,
           JSON.stringify(tsconfigBuild, null, 2),
         );
-        consola.success('Updated tsconfig.build.json');
+        term.success('Updated tsconfig.build.json');
       } else {
-        consola.info('tsconfig.build.json already configured');
+        term.info('tsconfig.build.json already configured');
       }
     } catch (error) {
-      consola.error('Failed to update tsconfig.build.json:', error);
+      term.error('Failed to update tsconfig.build.json:', error);
     }
 
     // 5.6. Update nest-cli.json
-    consola.start('Configuring nest-cli.json...');
+    term.start('Configuring nest-cli.json...');
     const nestCliPath = join(cwd, 'nest-cli.json');
     let usesSwc = false;
     try {
@@ -675,20 +674,20 @@ export default defineConfig(({ isSsrBuild }) => ({
 
         if (nestUpdated) {
           writeFileSync(nestCliPath, JSON.stringify(configToWrite, null, 2));
-          consola.success('Updated nest-cli.json');
+          term.success('Updated nest-cli.json');
         } else {
-          consola.info('nest-cli.json already configured');
+          term.info('nest-cli.json already configured');
         }
       } else {
-        consola.info('No nest-cli.json found, skipping');
+        term.info('No nest-cli.json found, skipping');
       }
     } catch (error) {
-      consola.error('Failed to update nest-cli.json:', error);
+      term.error('Failed to update nest-cli.json:', error);
     }
 
     // 5.7. Create .swcrc for SWC users (enables .tsx compilation)
     if (usesSwc) {
-      consola.start('Configuring .swcrc for SWC...');
+      term.start('Configuring .swcrc for SWC...');
       const swcrcPath = join(cwd, '.swcrc');
       const swcrcWritten = writeFileIfAbsent(
         swcrcPath,
@@ -696,25 +695,23 @@ export default defineConfig(({ isSsrBuild }) => ({
         args.force,
       );
       if (swcrcWritten) {
-        consola.success('Created .swcrc with TSX support');
+        term.success('Created .swcrc with TSX support');
       } else {
-        consola.warn('.swcrc already exists (use --force to overwrite)');
+        term.warn('.swcrc already exists (use --force to overwrite)');
       }
     }
 
     // 6. Update main.ts with enableShutdownHooks
-    consola.start('Configuring main.ts...');
+    term.start('Configuring main.ts...');
     const mainTsPath = join(sourceRoot, 'main.ts');
     try {
       const mainTs = readFileIfExists(mainTsPath);
       if (mainTs === null) {
-        consola.warn('No src/main.ts file found');
-        consola.info(
-          'Make sure your NestJS application has a main entry point',
-        );
+        term.warn('No src/main.ts file found');
+        term.info('Make sure your NestJS application has a main entry point');
       } else {
         if (mainTs.includes('enableShutdownHooks')) {
-          consola.info('main.ts already has enableShutdownHooks()');
+          term.info('main.ts already has enableShutdownHooks()');
         } else {
           // Find the NestFactory.create line and add enableShutdownHooks after it
           // Match patterns like:
@@ -728,31 +725,31 @@ export default defineConfig(({ isSsrBuild }) => ({
             const createLine = match[1];
             const replacement = `${createLine}\n\n  // Enable graceful shutdown for proper Vite cleanup\n  app.enableShutdownHooks();`;
             writeFileSync(mainTsPath, mainTs.replace(createLine, replacement));
-            consola.success('Added enableShutdownHooks() to main.ts');
+            term.success('Added enableShutdownHooks() to main.ts');
           } else {
-            consola.warn(
+            term.warn(
               'Could not find NestFactory.create in main.ts, please add manually:',
             );
-            consola.log('  app.enableShutdownHooks();');
+            term.log('  app.enableShutdownHooks();');
           }
         }
       }
     } catch (error) {
-      consola.warn('Failed to update main.ts:', error);
-      consola.info(
+      term.warn('Failed to update main.ts:', error);
+      term.info(
         'Please manually add to your main.ts after NestFactory.create():',
       );
-      consola.log('  app.enableShutdownHooks();');
+      term.log('  app.enableShutdownHooks();');
     }
 
     // 6.5. Register RenderModule in app.module.ts
-    consola.start('Configuring app.module.ts...');
+    term.start('Configuring app.module.ts...');
     const appModulePath = join(sourceRoot, 'app.module.ts');
     try {
       let appModule = readFileIfExists(appModulePath);
       if (appModule !== null) {
         if (appModule.includes('RenderModule')) {
-          consola.info('app.module.ts already has RenderModule');
+          term.info('app.module.ts already has RenderModule');
         } else {
           let updated = false;
 
@@ -826,26 +823,26 @@ export default defineConfig(({ isSsrBuild }) => ({
 
           if (updated) {
             writeFileSync(appModulePath, appModule);
-            consola.success('Added RenderModule to app.module.ts');
+            term.success('Added RenderModule to app.module.ts');
           } else {
-            consola.warn(
+            term.warn(
               'Could not automatically update app.module.ts, please add manually:',
             );
-            consola.log(`  import { RenderModule } from '@nestjs-ssr/react';`);
-            consola.log('  // In @Module imports:');
-            consola.log('  RenderModule.forRoot()');
+            term.log(`  import { RenderModule } from '@nestjs-ssr/react';`);
+            term.log('  // In @Module imports:');
+            term.log('  RenderModule.forRoot()');
           }
         }
       } else {
-        consola.warn('No src/app.module.ts found');
-        consola.info('Please manually add RenderModule to your app module');
+        term.warn('No src/app.module.ts found');
+        term.info('Please manually add RenderModule to your app module');
       }
     } catch (error) {
-      consola.warn('Failed to update app.module.ts:', error);
-      consola.info('Please manually add to your app.module.ts:');
-      consola.log(`  import { RenderModule } from '@nestjs-ssr/react';`);
-      consola.log('  // In @Module imports:');
-      consola.log('  RenderModule.forRoot()');
+      term.warn('Failed to update app.module.ts:', error);
+      term.info('Please manually add to your app.module.ts:');
+      term.log(`  import { RenderModule } from '@nestjs-ssr/react';`);
+      term.log('  // In @Module imports:');
+      term.log('  RenderModule.forRoot()');
     }
 
     // 6.6. Register the starter's WelcomeController
@@ -856,14 +853,14 @@ export default defineConfig(({ isSsrBuild }) => ({
         `./welcome.controller${isEsmProject ? '.js' : ''}`,
       );
       if (!registered) {
-        consola.warn(
+        term.warn(
           'Add WelcomeController to the controllers of your app module to serve /welcome',
         );
       }
     }
 
     // 7. Setup build scripts
-    consola.start('Configuring build scripts...');
+    term.start('Configuring build scripts...');
 
     try {
       interface PackageJson {
@@ -929,22 +926,22 @@ export default defineConfig(({ isSsrBuild }) => ({
         // No build script exists, create one
         packageJson.scripts['build'] = recommendedBuild;
         shouldUpdate = true;
-        consola.success('Created build script');
+        term.success('Created build script');
       } else if (existingBuild !== recommendedBuild) {
         // Build script exists but is different from recommended
         if (
           !existingBuild.includes('build:client') ||
           !existingBuild.includes('build:server')
         ) {
-          consola.warn(`Found existing build script: "${existingBuild}"`);
-          consola.info(`Updating to: ${recommendedBuild}`);
+          term.warn(`Found existing build script: "${existingBuild}"`);
+          term.info(`Updating to: ${recommendedBuild}`);
           packageJson.scripts['build'] = recommendedBuild;
           shouldUpdate = true;
         } else {
-          consola.info('Build scripts already configured');
+          term.info('Build scripts already configured');
         }
       } else {
-        consola.info('Build scripts already configured');
+        term.info('Build scripts already configured');
       }
 
       if (shouldUpdate) {
@@ -952,12 +949,12 @@ export default defineConfig(({ isSsrBuild }) => ({
           packageJsonPath,
           JSON.stringify(packageJson, null, 2) + '\n',
         );
-        consola.success('Updated build scripts in package.json');
+        term.success('Updated build scripts in package.json');
       }
 
       // 7. Check and install dependencies
       if (!args['skip-install']) {
-        consola.start('Checking dependencies...');
+        term.start('Checking dependencies...');
         // The version of this CLI, exactly. `latest` would install a
         // different release than the one running init (an rc installing the
         // last stable), and pnpm 11+ resolves a dist-tag to the newest release
@@ -1005,7 +1002,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         // Detect package manager
 
         if (missingDeps.length > 0) {
-          consola.info(`Missing dependencies: ${missingDeps.join(', ')}`);
+          term.info(`Missing dependencies: ${missingDeps.join(', ')}`);
 
           const installCmd =
             packageManager === 'npm'
@@ -1013,21 +1010,19 @@ export default defineConfig(({ isSsrBuild }) => ({
               : `${packageManager} add ${missingDeps.join(' ')}`;
 
           try {
-            consola.start(`Installing dependencies with ${packageManager}...`);
+            term.start(`Installing dependencies with ${packageManager}...`);
             execSync(installCmd, {
               cwd,
               stdio: 'inherit',
             });
-            consola.success('Dependencies installed!');
+            term.success('Dependencies installed!');
           } catch {
             failedInstalls.push(installCmd);
           }
         }
 
         if (missingDevDeps.length > 0) {
-          consola.info(
-            `Missing dev dependencies: ${missingDevDeps.join(', ')}`,
-          );
+          term.info(`Missing dev dependencies: ${missingDevDeps.join(', ')}`);
 
           const installDevCmd =
             packageManager === 'npm'
@@ -1035,32 +1030,30 @@ export default defineConfig(({ isSsrBuild }) => ({
               : `${packageManager} add -D ${missingDevDeps.join(' ')}`;
 
           try {
-            consola.start(
-              `Installing dev dependencies with ${packageManager}...`,
-            );
+            term.start(`Installing dev dependencies with ${packageManager}...`);
             execSync(installDevCmd, {
               cwd,
               stdio: 'inherit',
             });
-            consola.success('Dev dependencies installed!');
+            term.success('Dev dependencies installed!');
           } catch {
             failedInstalls.push(installDevCmd);
           }
         }
 
         if (missingDeps.length === 0 && missingDevDeps.length === 0) {
-          consola.success('All required dependencies are already installed');
+          term.success('All required dependencies are already installed');
         }
       }
     } catch (error) {
-      consola.error('Failed to update package.json:', error);
+      term.error('Failed to update package.json:', error);
     }
 
     if (failedInstalls.length > 0) {
       // The files are in place; only the install is missing. Say so plainly
       // and exit non-zero, so neither a person nor a script mistakes this
       // for a working setup.
-      consola.error(
+      term.error(
         [
           'Project files are configured, but installing dependencies failed.',
           'Fix the error printed above, then run:',
@@ -1079,8 +1072,8 @@ export default defineConfig(({ isSsrBuild }) => ({
       return;
     }
 
-    consola.success('Initialization complete!');
-    consola.box(
+    term.success('Initialization complete!');
+    term.box(
       [
         'Next steps',
         '',
@@ -1106,7 +1099,7 @@ if (process.argv[2] === 'dev') {
   runDev({
     cwd: process.cwd(),
     buildArgs: process.argv.slice(3),
-    log: (message) => consola.info(message),
+    log: (message) => term.info(message),
   });
 } else {
   void runMain(main);

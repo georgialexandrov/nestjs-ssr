@@ -330,18 +330,9 @@ importers:
       '@nestjs/platform-fastify':
         specifier: 12.1.0
         version: 12.1.0(@fastify/static@10.1.5)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@10.2.2))(@nestjs/core@12.6.3)
-      citty:
-        specifier: 0.2.2
-        version: 0.2.2
-      consola:
-        specifier: 3.4.2
-        version: 3.4.2
       devalue:
         specifier: 6.0.4
         version: 6.0.4
-      escape-html:
-        specifier: 1.0.3
-        version: 1.0.3
       http-proxy-middleware:
         specifier: ^4.0.0 || ^3.0.7 || ^2.0.0
         version: 4.2.2(supports-color@10.2.2)
@@ -388,9 +379,6 @@ importers:
       '@types/autocannon':
         specifier: 7.12.7
         version: 7.12.7
-      '@types/escape-html':
-        specifier: 1.0.4
-        version: 1.0.4
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -2659,9 +2647,6 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
-  '@types/escape-html@1.0.4':
-    resolution: {integrity: sha512-qZ72SFTgUAZ5a7Tj6kf2SHLetiH5S6f8G5frB2SPQ3EyF02kxdyBFf4Tz4banE3xCgGnKgWLt//a6VuYHKYJTg==}
-
   '@types/eslint-scope@3.7.7':
     resolution: {integrity: sha512-MzMFlSLBqNF2gcHWO0G1vP/YQyfvrxZ0bF+u7mzUdZ1/xK4A4sru+nraZz5i3iEIk1l1uyicaDVTB4QbbEkAYg==}
 
@@ -3523,9 +3508,6 @@ packages:
   chrome-trace-event@1.0.4:
     resolution: {integrity: sha512-rNjApaLzuwaOTjCiT8lSDdGN1APCiqkChLMJxJPWLunPAt5fy8xgU9/jNOchV84wfIxrA0lRQB7oCT8jrn/wrQ==}
     engines: {node: '>=6.0'}
-
-  citty@0.2.2:
-    resolution: {integrity: sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w==}
 
   cli-cursor@3.1.0:
     resolution: {integrity: sha512-I/zHAwsKf9FqGoXM4WWRACob9+SNukZTd94DWF57E4toouRulbCxcUh6RKUEOQlYTHJnzkPMySvPNaaSLNfLZw==}
@@ -8294,8 +8276,6 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
-  '@types/escape-html@1.0.4': {}
-
   '@types/eslint-scope@3.7.7':
     dependencies:
       '@types/eslint': 9.6.1
@@ -9247,8 +9227,6 @@ snapshots:
       readdirp: 5.1.1
 
   chrome-trace-event@1.0.4: {}
-
-  citty@0.2.2: {}
 
   cli-cursor@3.1.0:
     dependencies:
@@ -11978,7 +11956,7 @@ snapshots:
       acorn-import-phases: 1.0.4(acorn@8.19.0)
       browserslist: 4.29.1
       chrome-trace-event: 1.0.4
-      enhanced-resolve: 5.26.0
+      enhanced-resolve: 5.27.0
       es-module-lexer: 2.3.2
       eslint-scope: 5.1.1
       events: 3.3.0
