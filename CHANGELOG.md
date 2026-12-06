@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.6-rc.3
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.6-rc.2...v0.4.6-rc.3)
+
+### 🩹 Fixes
+
+- **ci:** Pass the changelog range end explicitly so a verified RC can go stable ([53d06bf](https://github.com/georgialexandrov/nestjs-ssr/commit/53d06bf))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.6-rc.2
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.6-rc.1...v0.4.6-rc.2)
