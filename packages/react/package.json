@@ -176,17 +176,17 @@
   "dependencies": {
     "citty": "0.2.2",
     "consola": "3.4.2",
-    "devalue": "6.0.3",
+    "devalue": "6.0.4",
     "escape-html": "1.0.3"
   },
   "devDependencies": {
     "@fastify/static": "10.1.11",
-    "@microsoft/api-extractor": "7.60.1",
+    "@microsoft/api-extractor": "7.60.2",
     "@nestjs/cli": "12.0.15",
     "@nestjs/cli-11": "npm:@nestjs/cli@11.0.24",
-    "@nestjs/common": "12.5.0",
-    "@nestjs/core": "12.5.0",
-    "@nestjs/platform-express": "12.5.0",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
     "@nestjs/schematics": "12.0.17",
     "@nestjs/schematics-11": "npm:@nestjs/schematics@11.1.0",
     "@playwright/test": "1.65.1",
@@ -196,12 +196,12 @@
     "@types/autocannon": "7.12.7",
     "@types/escape-html": "1.0.4",
     "@types/express": "5.0.6",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
-    "@vitest/coverage-v8": "5.1.0",
-    "@vitest/ui": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "autocannon": "8.0.0",
     "fastify": "5.12.8",
     "happy-dom": "21.0.4",
@@ -211,8 +211,8 @@
     "tsdown": "0.23.7",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   },
   "publishConfig": {
     "access": "public"
