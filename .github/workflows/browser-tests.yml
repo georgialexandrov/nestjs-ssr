@@ -105,10 +105,20 @@ jobs:
       matrix:
         nest: [11, 12]
         builder: [tsc, swc]
+        # A real dimension, so the include below adds a job rather than
+        # merging into nest 12 / tsc.
+        observe: ['on']
         include:
           # webpack bundles the app, so it takes a different restart path.
           - nest: 11
             builder: webpack
+            observe: 'on'
+          # `nest new` adds @nestjs/observe unless told not to (the default a
+          # person gets by pressing Enter; the matrix above runs it). Its
+          # template once broke init, so the other answer is covered too.
+          - nest: 12
+            builder: tsc
+            observe: 'off'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -129,12 +139,13 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/react
 
-      - name: Fresh Nest ${{ matrix.nest }} app (${{ matrix.builder }})
+      - name: Fresh Nest ${{ matrix.nest }} app (${{ matrix.builder }}, observe ${{ matrix.observe }})
         run: pnpm test:cli-init
         working-directory: packages/react
         env:
           NEST_MAJOR: ${{ matrix.nest }}
           CLI_INIT_BUILDER: ${{ matrix.builder }}
+          CLI_INIT_OBSERVE: ${{ matrix.observe }}
 
   # The example application itself: route splitting and hydration timing on
   # its production build, and the development loop (a view edit updates the

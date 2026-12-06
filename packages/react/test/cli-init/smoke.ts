@@ -9,7 +9,7 @@ import {
 } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { chromium, type Browser } from '@playwright/test';
+import { chromium, type Browser, type Page } from '@playwright/test';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -39,6 +39,12 @@ const NEST_CLI = join(
 );
 const NEST_SCHEMATICS =
   NEST_MAJOR === '11' ? '@nestjs/schematics-11' : '@nestjs/schematics';
+// `nest new` asks a person whether to add @nestjs/observe and defaults to
+// yes; since @nestjs/cli 12.0.15 it is also on when nobody is asked. Its
+// template ends the root imports array with a trailing comma, which init once
+// turned into a hole. Default to what a person gets by pressing Enter; `off`
+// covers the other answer. The Nest 11 CLI has no such prompt.
+const OBSERVE = process.env.CLI_INIT_OBSERVE === 'off' ? 'off' : 'on';
 const BUILDER = (process.env.CLI_INIT_BUILDER ?? 'tsc') as
   'tsc' | 'swc' | 'webpack';
 // What a user approves (`pnpm approve-builds`) after `nest new` on pnpm 11+,
@@ -368,6 +374,7 @@ async function verifyDevAfterBuild(): Promise<void> {
     throw new Error(`Timed out waiting for ${what}.\n${output()}`);
   };
 
+  let browser: Browser | undefined;
   try {
     await waitFor(
       async () => (await html()).includes('CLI init smoke works'),
@@ -379,12 +386,38 @@ async function verifyDevAfterBuild(): Promise<void> {
       );
     }
 
+    // A user's open tab: hydrated, then marked so a full page reload (which
+    // would wipe the marker) can be told apart from a hot update.
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.goto(`http://localhost:${NEST_PORT}`);
+    await waitForHydration(page);
+    await page.evaluate(() => {
+      (window as unknown as { __smokeTab?: boolean }).__smokeTab = true;
+    });
+
     const view = join(APP_DIR, 'src/views/home.tsx');
     const before = output().length;
     writeFileSync(
       view,
       readFileSync(view, 'utf-8').replace('Increment', 'Increment (edited)'),
     );
+    await page
+      .getByTestId('increment')
+      .filter({ hasText: 'Increment (edited)' })
+      .waitFor({ timeout: HMR_BUDGET_MS })
+      .catch(() => {
+        throw new Error(
+          `The view edit did not reach the open page within ${HMR_BUDGET_MS} ms.\n${output()}`,
+        );
+      });
+    // webpack restarts Nest on a view edit, which drops the proxied HMR
+    // socket, so Vite's client reloads the page there by design.
+    if (BUILDER !== 'webpack' && !(await tabSurvived(page))) {
+      throw new Error(
+        'The view edit reloaded the page instead of hot-updating it.',
+      );
+    }
     await waitFor(
       async () => (await html()).includes('Increment (edited)'),
       'the view edit in a server render',
@@ -417,9 +450,64 @@ async function verifyDevAfterBuild(): Promise<void> {
       async () => (await html()).includes('Increment (edited)'),
       'the server after the restart',
     );
+
+    // Hot reloading must survive the restart: the HMR socket is proxied
+    // through Nest, so a restart is exactly what used to leave it dead.
+    await page.goto(`http://localhost:${NEST_PORT}`);
+    await waitForHydration(page);
+    await page.evaluate(() => {
+      (window as unknown as { __smokeTab?: boolean }).__smokeTab = true;
+    });
+    writeFileSync(
+      view,
+      readFileSync(view, 'utf-8').replace(
+        'Increment (edited)',
+        'Increment (edited twice)',
+      ),
+    );
+    await page
+      .getByTestId('increment')
+      .filter({ hasText: 'Increment (edited twice)' })
+      .waitFor({ timeout: HMR_BUDGET_MS })
+      .catch(() => {
+        throw new Error(
+          `After a Nest restart, a view edit did not reach the open page within ${HMR_BUDGET_MS} ms.\n${output()}`,
+        );
+      });
+    if (BUILDER !== 'webpack' && !(await tabSurvived(page))) {
+      throw new Error(
+        'After a Nest restart, the view edit reloaded the page instead of hot-updating it.',
+      );
+    }
   } finally {
+    await browser?.close();
     stopProcess(proc);
   }
+}
+
+/** Budget for a view edit to show up in an open page via Vite HMR. */
+const HMR_BUDGET_MS = 15_000;
+
+/** Waits until the client entry has hydrated the page and it is interactive. */
+async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => performance.getEntriesByName('nestjs-ssr:hydrate').length > 0,
+    undefined,
+    { timeout: 30_000 },
+  );
+  const count = Number(await page.getByTestId('count').textContent());
+  await page.getByTestId('increment').click();
+  await page
+    .getByTestId('count')
+    .filter({ hasText: String(count + 1) })
+    .waitFor({ timeout: 5_000 });
+}
+
+/** True while the tab marked before an edit has not been reloaded. */
+async function tabSurvived(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () => (window as unknown as { __smokeTab?: boolean }).__smokeTab === true,
+  );
 }
 
 async function main(): Promise<void> {
@@ -447,6 +535,9 @@ async function main(): Promise<void> {
         'pnpm',
         '--skip-git',
         '--skip-install',
+        ...(NEST_MAJOR === '12'
+          ? [OBSERVE === 'on' ? '--observe' : '--no-observe']
+          : []),
       ],
       { cwd: FIXTURES_DIR },
     );
@@ -507,7 +598,10 @@ async function main(): Promise<void> {
     throw scenarioError;
   }
 
-  console.log(`CLI init smoke test passed (Nest ${NEST_MAJOR}, ${BUILDER})`);
+  console.log(
+    `CLI init smoke test passed (Nest ${NEST_MAJOR}, ${BUILDER}` +
+      `${NEST_MAJOR === '12' ? `, observe ${OBSERVE}` : ''})`,
+  );
 }
 
 main().catch((error) => {

@@ -16,6 +16,7 @@
     "knip": "knip",
     "knip:fix": "knip --fix --allow-remove-files",
     "security:check": "node scripts/security-check.mjs",
+    "verify": "node scripts/verify.mjs",
     "clean": "pnpm -r exec rm -rf dist node_modules .turbo",
     "typecheck": "pnpm -r typecheck",
     "changelog": "changelogen",
