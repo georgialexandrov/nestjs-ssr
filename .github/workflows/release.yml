@@ -134,11 +134,16 @@ jobs:
           if [ -n "$TARGET" ] && [[ "$TARGET" != *-* ]]; then
             FROM=$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-' | head -n1 || true)
           fi
+          # --to HEAD: changelogen otherwise takes the end of the range from
+          # the tags on HEAD, and a verified RC commit carries two
+          # (vX-rc.N and vX-rc.N-verified). It passed both to git as one
+          # revision, git refused, and changelogen exited 0 without bumping:
+          # the 0.4.6 release stopped at the version check below.
           if [ -n "$TARGET" ]; then
-            pnpm exec changelogen --release -r "$TARGET" ${FROM:+--from "$FROM"} \
+            pnpm exec changelogen --release -r "$TARGET" ${FROM:+--from "$FROM"} --to HEAD \
               --no-commit --no-tag --no-github --output ../../CHANGELOG.md
           else
-            pnpm exec changelogen --bump --output ../../CHANGELOG.md
+            pnpm exec changelogen --bump --to HEAD --output ../../CHANGELOG.md
           fi
 
           NEW_VERSION=$(node -p "require('./package.json').version")
