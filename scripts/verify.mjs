@@ -80,6 +80,12 @@ const CASES = [
     env: { NEST_MAJOR: '11' },
   },
   {
+    name: 'Fresh install: init run in a terminal under pnpm exec (answers its prompt, or says why it cannot ask)',
+    cwd: PACKAGE,
+    cmd: ['pnpm', 'test:cli-init'],
+    env: { NEST_MAJOR: '12', CLI_INIT_INTERACTIVE: '1' },
+  },
+  {
     // Upstream drift: the newest @nestjs/cli from npm, which is what a user
     // runs today. The pinned cases above cannot see a template change.
     name: 'Fresh install: latest Nest CLI from npm (Nest 12) + init, prod and dev with hot reload',
