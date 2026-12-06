@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -28,8 +29,10 @@ const PUBLISHED_PACKAGE = process.env.CLI_INIT_PACKAGE?.trim() || undefined;
 // With the latest CLI the app is scaffolded outside the repo: `nest new`
 // resolves its schematics collection from the working directory upward, and
 // inside the repo it would find the pinned one.
+// A fresh private directory per run (mkdtemp: unique name, mode 0700), not a
+// fixed path in the shared temp dir that another user could pre-create.
 const FIXTURES_DIR = LATEST_CLI
-  ? join(tmpdir(), 'nestjs-ssr-cli-init')
+  ? mkdtempSync(join(tmpdir(), 'nestjs-ssr-cli-init-'))
   : join(__dirname, 'fixtures');
 const APP_NAME = 'cli-init-smoke-app';
 const APP_DIR = join(FIXTURES_DIR, APP_NAME);
@@ -679,6 +682,8 @@ async function main(): Promise<void> {
   } finally {
     if (!KEEP_FIXTURE) {
       cleanFixture();
+      // The per-run temp directory itself, with the CLI installed in it.
+      if (LATEST_CLI) rmSync(FIXTURES_DIR, { recursive: true, force: true });
     }
   }
 
