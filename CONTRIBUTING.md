@@ -166,13 +166,15 @@ chore(deps): upgrade @nestjs/common to 10.3.0
 ## Releasing
 
 Users install what we publish, so nothing reaches `latest` that has not
-worked _as published_:
+worked _as published_. What is checked, for which setups, is written down in
+[RELEASE-CHECKS.md](RELEASE-CHECKS.md); the setups themselves are one list,
+`packages/react/test/cli-init/scenarios.json`.
 
 1. Merge to `main` with CI green (the browser matrix, including fresh apps
    from the latest Nest CLI, gates every PR and the release job).
 2. Run the **Release** workflow with `explicit-version: X.Y.Z-rc.N`. It
    publishes to the `next` dist-tag, then installs that version from npm into
-   fresh apps from the latest Nest CLI and runs the full check. On success it
+   fresh apps from the latest Nest CLI and runs every `published` scenario. On success it
    tags `vX.Y.Z-rc.N-verified`; on failure it opens an issue.
 3. Run **Release** with `explicit-version: X.Y.Z`. It refuses unless the
    latest `X.Y.Z-rc.*` is verified and the code is identical to it. There is
