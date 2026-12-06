@@ -7,7 +7,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'fs';
-import { dirname, join } from 'path';
+import { tmpdir } from 'os';
+import { delimiter, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { chromium, type Browser, type Page } from '@playwright/test';
 
@@ -16,10 +17,35 @@ const __dirname = dirname(__filename);
 
 const PACKAGE_ROOT = join(__dirname, '../..');
 const REPO_ROOT = join(PACKAGE_ROOT, '../..');
-const FIXTURES_DIR = join(__dirname, 'fixtures');
+// CLI_INIT_NEST_CLI=latest scaffolds with the newest published Nest CLI and
+// its own schematics, as `npx @nestjs/cli new` does for a user, instead of
+// the versions pinned in this repo. Pinned is reproducible; latest is what
+// users get, and only it notices an upstream template change.
+const LATEST_CLI = process.env.CLI_INIT_NEST_CLI === 'latest';
+// CLI_INIT_PACKAGE=<version or dist-tag> installs @nestjs-ssr/react from the
+// npm registry instead of packing this checkout: the artifact users receive.
+const PUBLISHED_PACKAGE = process.env.CLI_INIT_PACKAGE?.trim() || undefined;
+// With the latest CLI the app is scaffolded outside the repo: `nest new`
+// resolves its schematics collection from the working directory upward, and
+// inside the repo it would find the pinned one.
+const FIXTURES_DIR = LATEST_CLI
+  ? join(tmpdir(), 'nestjs-ssr-cli-init')
+  : join(__dirname, 'fixtures');
 const APP_NAME = 'cli-init-smoke-app';
 const APP_DIR = join(FIXTURES_DIR, APP_NAME);
 const ROOT_LOCKFILE = join(REPO_ROOT, 'pnpm-lock.yaml');
+
+// The fresh app must see only what it installed, as on a user's machine.
+// pnpm's bin shims (tsx runs this file through one) put this repo's hoisted
+// node_modules on NODE_PATH, which CommonJS `require` honours — a Nest 11 app
+// could then load a dependency we forgot to declare from the repo and pass —
+// and its node_modules/.bin dirs on PATH, where npx and `nest` would find the
+// repo's pinned CLI. Strip both for every process this script starts.
+delete process.env.NODE_PATH;
+process.env.PATH = (process.env.PATH ?? '')
+  .split(delimiter)
+  .filter((entry) => !entry.startsWith(REPO_ROOT))
+  .join(delimiter);
 const NEST_PORT = Number(process.env.CLI_INIT_SMOKE_PORT ?? 3337);
 const VITE_PORT = Number(process.env.CLI_INIT_SMOKE_VITE_PORT ?? 5199);
 const KEEP_FIXTURE = process.env.KEEP_CLI_INIT_SMOKE === '1';
@@ -91,6 +117,49 @@ function findPackedTarball(): string {
     throw new Error('Could not find @nestjs-ssr/react tarball after pnpm pack');
   }
   return join(FIXTURES_DIR, tarball);
+}
+
+/** Install the newest Nest CLI of this major outside the repo; returns its bin. */
+function installLatestNestCli(): string {
+  const prefix = join(FIXTURES_DIR, `nest-cli-${NEST_MAJOR}`);
+  rmSync(prefix, { recursive: true, force: true });
+  mkdirSync(prefix, { recursive: true });
+  const tag = NEST_MAJOR === '11' ? '11' : 'latest';
+  run(
+    'npm',
+    [
+      'install',
+      '--prefix',
+      prefix,
+      '--no-save',
+      '--no-audit',
+      '--no-fund',
+      `@nestjs/cli@${tag}`,
+    ],
+    { cwd: prefix },
+  );
+  const cliPackage = join(prefix, 'node_modules/@nestjs/cli');
+  const version = (
+    JSON.parse(readFileSync(join(cliPackage, 'package.json'), 'utf-8')) as {
+      version: string;
+    }
+  ).version;
+  if (!version.startsWith(`${NEST_MAJOR}.`)) {
+    throw new Error(`Asked for @nestjs/cli@${tag}, installed ${version}`);
+  }
+  console.log(`Scaffolding with @nestjs/cli ${version} from the npm registry`);
+  return join(cliPackage, 'bin/nest.js');
+}
+
+function installedVersion(): string {
+  return (
+    JSON.parse(
+      readFileSync(
+        join(APP_DIR, 'node_modules/@nestjs-ssr/react/package.json'),
+        'utf-8',
+      ),
+    ) as { version: string }
+  ).version;
 }
 
 function readRootLockfile(): string | null {
@@ -517,20 +586,31 @@ async function main(): Promise<void> {
   let scenarioError: unknown;
 
   try {
-    run('pnpm', ['build'], { cwd: PACKAGE_ROOT });
-    run('pnpm', ['pack', '--pack-destination', FIXTURES_DIR], {
-      cwd: PACKAGE_ROOT,
-    });
-    const tarballPath = findPackedTarball();
+    let packageSpec: string;
+    if (PUBLISHED_PACKAGE) {
+      packageSpec = `@nestjs-ssr/react@${PUBLISHED_PACKAGE}`;
+    } else {
+      run('pnpm', ['build'], { cwd: PACKAGE_ROOT });
+      run('pnpm', ['pack', '--pack-destination', FIXTURES_DIR], {
+        cwd: PACKAGE_ROOT,
+      });
+      packageSpec = findPackedTarball();
+    }
 
+    // Not npx: under `pnpm test:cli-init` PATH holds this repo's
+    // node_modules/.bin, and npx runs the `nest` it finds there (the pinned
+    // CLI) whatever version is asked for. Install the requested CLI into its
+    // own prefix and run its binary by path, as a global install would.
+    const [nestCommand, ...nestPrefix] = LATEST_CLI
+      ? [process.execPath, installLatestNestCli()]
+      : [process.execPath, NEST_CLI];
     run(
-      process.execPath,
+      nestCommand,
       [
-        NEST_CLI,
+        ...nestPrefix,
         'new',
         APP_NAME,
-        '--collection',
-        NEST_SCHEMATICS,
+        ...(LATEST_CLI ? [] : ['--collection', NEST_SCHEMATICS]),
         '--package-manager',
         'pnpm',
         '--skip-git',
@@ -561,7 +641,22 @@ async function main(): Promise<void> {
     if (BUILDER === 'swc') {
       run('pnpm', ['add', '-D', '@swc/cli', '@swc/core'], { cwd: APP_DIR });
     }
-    run('pnpm', ['add', tarballPath], { cwd: APP_DIR });
+    run('pnpm', ['add', packageSpec], { cwd: APP_DIR });
+    // An exact version must be the one installed: registry propagation lag
+    // must not quietly test an older release in its place.
+    if (
+      PUBLISHED_PACKAGE &&
+      /^\d+\.\d+\.\d+/.test(PUBLISHED_PACKAGE) &&
+      installedVersion() !== PUBLISHED_PACKAGE
+    ) {
+      throw new Error(
+        `Asked for @nestjs-ssr/react@${PUBLISHED_PACKAGE}, installed ${installedVersion()}`,
+      );
+    }
+    console.log(
+      `Testing @nestjs-ssr/react ${installedVersion()} from ${PUBLISHED_PACKAGE ? 'the npm registry' : 'this checkout'}, ` +
+        `Nest CLI ${LATEST_CLI ? 'latest' : 'pinned'}`,
+    );
     // init's own install, as a user runs it: it must succeed on the current
     // pnpm and exit non-zero if it does not.
     run('pnpm', ['exec', 'nestjs-ssr', '--port', String(VITE_PORT)], {
@@ -600,7 +695,9 @@ async function main(): Promise<void> {
 
   console.log(
     `CLI init smoke test passed (Nest ${NEST_MAJOR}, ${BUILDER}` +
-      `${NEST_MAJOR === '12' ? `, observe ${OBSERVE}` : ''})`,
+      `${NEST_MAJOR === '12' ? `, observe ${OBSERVE}` : ''}` +
+      `${LATEST_CLI ? ', latest Nest CLI' : ''}` +
+      `${PUBLISHED_PACKAGE ? `, @nestjs-ssr/react@${PUBLISHED_PACKAGE} from npm` : ''})`,
   );
 }
 

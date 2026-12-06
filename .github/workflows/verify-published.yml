@@ -1,0 +1,77 @@
+name: Verify published package
+
+# Installs @nestjs-ssr/react from the npm registry — the artifact users get,
+# not a local tarball — into a fresh app from the *latest* Nest CLI, then runs
+# the full fresh-install check: init, type-check, production build, SSR and
+# hydration, and dev mode with hot reload in an open browser tab (before and
+# after a Nest restart).
+#
+# Called by Release right after publishing, and nightly by Canary against
+# `latest`. v0.4.5 passed every pre-release check and still broke for new
+# users once @nestjs/cli changed its template; only a check of the published
+# package against the current upstream catches that.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version or dist-tag to install, e.g. 0.4.6-rc.1 or latest'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version or dist-tag to install, e.g. 0.4.6-rc.1 or latest'
+        required: true
+        default: latest
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What a person gets from `nest new` today: latest CLI, Observe on.
+          - nest: 12
+            observe: 'on'
+          - nest: 12
+            observe: 'off'
+          - nest: 11
+            observe: 'on'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24.x
+          cache: 'pnpm'
+
+      # Only the test harness (tsx, Playwright); the package under test comes
+      # from the registry.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: packages/react
+
+      - name: '@nestjs-ssr/react@${{ inputs.version }} on a fresh Nest ${{ matrix.nest }} app (latest CLI, observe ${{ matrix.observe }})'
+        run: pnpm test:cli-init
+        working-directory: packages/react
+        env:
+          NEST_MAJOR: ${{ matrix.nest }}
+          CLI_INIT_OBSERVE: ${{ matrix.observe }}
+          CLI_INIT_NEST_CLI: latest
+          CLI_INIT_PACKAGE: ${{ inputs.version }}

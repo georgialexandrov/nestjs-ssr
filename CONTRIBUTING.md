@@ -133,16 +133,16 @@ chore(deps): upgrade @nestjs/common to 10.3.0
 3. **Test your changes**
 
    ```bash
-   # Run tests
-   pnpm test
-
-   # Build the package
-   pnpm build:package
-
-   # Test with examples
-   cd examples/minimal
-   pnpm dev
+   pnpm verify          # every case a release must pass (~5 min)
+   pnpm verify --list   # what it runs
    ```
+
+   `pnpm verify` runs against real apps, not just unit tests: the example app
+   in production and dev mode (hot reload), fresh `nest new` + `init` apps on
+   Nest 12 (Observe on and off), Nest 11 and the latest Nest CLI from npm, each
+   built, served, hydrated and hot-reloaded in a browser, plus the integration
+   and e2e suites and all static checks. The `pre-push` hook runs it, so a push
+   that would break users does not leave your machine.
 
 4. **Commit with semantic commit messages**
 
@@ -162,6 +162,26 @@ chore(deps): upgrade @nestjs/common to 10.3.0
    - Reference any related issues
    - Ensure CI checks pass
    - Be responsive to code review feedback
+
+## Releasing
+
+Users install what we publish, so nothing reaches `latest` that has not
+worked _as published_:
+
+1. Merge to `main` with CI green (the browser matrix, including fresh apps
+   from the latest Nest CLI, gates every PR and the release job).
+2. Run the **Release** workflow with `explicit-version: X.Y.Z-rc.N`. It
+   publishes to the `next` dist-tag, then installs that version from npm into
+   fresh apps from the latest Nest CLI and runs the full check. On success it
+   tags `vX.Y.Z-rc.N-verified`; on failure it opens an issue.
+3. Run **Release** with `explicit-version: X.Y.Z`. It refuses unless the
+   latest `X.Y.Z-rc.*` is verified and the code is identical to it. There is
+   no override: if something changed, cut a new RC.
+
+The nightly **Canary** workflow installs `latest` from npm into a fresh app
+from the latest Nest CLI. Upstream changes (a new `nest new` template) can
+break a published version without any change here; Canary opens an issue
+when they do.
 
 ## Development Guidelines
 
