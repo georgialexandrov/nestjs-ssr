@@ -31,6 +31,15 @@ pre-commit:
     depcruise:
       run: pnpm --filter @nestjs-ssr/react depcruise
 
+# Pre-push: every case a release must pass, against real apps — the example
+# app in production and dev mode (hot reload), and a fresh `nest new` + init
+# app in production and dev mode (hot reload). Unit tests alone passed while
+# init produced apps that did not compile. Same cases as CI's browser matrix.
+pre-push:
+  commands:
+    verify:
+      run: pnpm verify
+
 # Commit message validation
 commit-msg:
   commands:
