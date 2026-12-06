@@ -112,7 +112,17 @@ jobs:
         # @nestjs/cli from npm, what a user runs today; it alone sees an
         # upstream template change like the one that broke v0.4.5.
         cli: [pinned]
+        # flags: init gets every answer on the command line. terminal: init
+        # runs in a pseudo-terminal under `pnpm exec`, as a person types it;
+        # on Linux pnpm 12 cannot pass the keyboard through, and init must
+        # say so instead of waiting forever.
+        init: [flags]
         include:
+          - nest: 12
+            builder: tsc
+            observe: 'on'
+            cli: pinned
+            init: terminal
           # webpack bundles the app, so it takes a different restart path.
           - nest: 11
             builder: webpack
@@ -153,7 +163,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/react
 
-      - name: Fresh Nest ${{ matrix.nest }} app (${{ matrix.builder }}, observe ${{ matrix.observe }}, ${{ matrix.cli }} CLI)
+      - name: Fresh Nest ${{ matrix.nest }} app (${{ matrix.builder }}, observe ${{ matrix.observe }}, ${{ matrix.cli }} CLI, init ${{ matrix.init || 'flags' }})
         run: pnpm test:cli-init
         working-directory: packages/react
         env:
@@ -161,6 +171,7 @@ jobs:
           CLI_INIT_BUILDER: ${{ matrix.builder }}
           CLI_INIT_OBSERVE: ${{ matrix.observe }}
           CLI_INIT_NEST_CLI: ${{ matrix.cli }}
+          CLI_INIT_INTERACTIVE: ${{ matrix.init == 'terminal' && '1' || '' }}
 
   # The example application itself: route splitting and hydration timing on
   # its production build, and the development loop (a view edit updates the

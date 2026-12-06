@@ -45,6 +45,9 @@ const ROOT_LOCKFILE = join(REPO_ROOT, 'pnpm-lock.yaml');
 // and its node_modules/.bin dirs on PATH, where npx and `nest` would find the
 // repo's pinned CLI. Strip both for every process this script starts.
 delete process.env.NODE_PATH;
+// init's own install must cope with pnpm's strict build approval as a user's
+// shell has it; only the steps that stand in for the user relax it.
+delete process.env.PNPM_CONFIG_STRICT_DEP_BUILDS;
 process.env.PATH = (process.env.PATH ?? '')
   .split(delimiter)
   .filter((entry) => !entry.startsWith(REPO_ROOT))
@@ -76,15 +79,51 @@ const NEST_SCHEMATICS =
 const OBSERVE = process.env.CLI_INIT_OBSERVE === 'off' ? 'off' : 'on';
 const BUILDER = (process.env.CLI_INIT_BUILDER ?? 'tsc') as
   'tsc' | 'swc' | 'webpack';
-// What a user approves (`pnpm approve-builds`) after `nest new` on pnpm 11+,
-// which otherwise fails every install. All of these come from Nest's own
-// template or builder; init must not add to the list, so a dependency of ours
-// that needs a build script fails this test.
+// What a user approves (`pnpm approve-builds`) after `nest new` on pnpm 11+.
+// Nest 11's Jest also brings @parcel/watcher, which nobody approves: init's
+// own install must not fail on it (it once did, before any of our code ran).
 const NEST_ALLOW_BUILDS = `allowBuilds:
   '@nestjs/core': true
   '@swc/core': true
-  '@parcel/watcher': false
   unrs-resolver: true
+`;
+// Build scripts pnpm may leave blocked after init: Nest's template's only. A
+// dependency of ours that needs one would show up here and fail the test.
+const NEST_BLOCKED_BUILDS = new Set(['@parcel/watcher']);
+// The steps a user does before init (`nest new`'s install, adding a builder),
+// relaxed so a blocked script in Nest's template does not stop the test
+// before it reaches init.
+const USER_STEP_ENV = { PNPM_CONFIG_STRICT_DEP_BUILDS: 'false' };
+// CLI_INIT_INTERACTIVE=1 runs init in a pseudo-terminal, as a person does,
+// and answers its prompt with Stream. Where the terminal cannot deliver the
+// answer (pnpm 12 runs `pnpm exec` children in their own process group on
+// Linux), init must not ask, and must say how to choose instead of hanging.
+const INTERACTIVE = process.env.CLI_INIT_INTERACTIVE === '1';
+const PTY_DRIVER = `
+import os, pty, select, sys, time
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+out, sent, deadline = b'', False, time.time() + 240
+while time.time() < deadline:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+    sys.stdout.buffer.write(chunk)
+    sys.stdout.flush()
+    if not sent and b'Choose' in out:
+        os.write(fd, b'2\\r')
+        sent = True
+else:
+    os.kill(pid, 9)
+    sys.exit('init did not finish within 240 s: waiting for input that cannot arrive?')
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 `;
 
 function run(
@@ -152,6 +191,49 @@ function installLatestNestCli(): string {
   }
   console.log(`Scaffolding with @nestjs/cli ${version} from the npm registry`);
   return join(cliPackage, 'bin/nest.js');
+}
+
+function runInitInTerminal(): void {
+  const command = ['pnpm', 'exec', 'nestjs-ssr', '--port', String(VITE_PORT)];
+  console.log(`$ ${command.join(' ')}   (in a pseudo-terminal, answering 2)`);
+  const output = execFileSync('python3', ['-c', PTY_DRIVER, ...command], {
+    cwd: APP_DIR,
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: process.env,
+  });
+  process.stdout.write(output);
+  const asked = output.includes('Choose');
+  const appModule = readFileSync(join(APP_DIR, 'src/app.module.ts'), 'utf-8');
+  if (asked && !appModule.includes("mode: 'stream'")) {
+    throw new Error(
+      'init asked for the render mode, got 2, did not write stream',
+    );
+  }
+  if (!asked && !output.includes('--mode stream')) {
+    throw new Error(
+      'init neither asked for the render mode nor said how to choose it',
+    );
+  }
+  console.log(
+    asked
+      ? 'Interactive init: asked, answered Stream, wrote mode stream'
+      : 'Interactive init: keyboard input cannot reach init here; it took the default and said how to choose',
+  );
+}
+
+function assertNoNewBlockedBuilds(): void {
+  const modules = JSON.parse(
+    readFileSync(join(APP_DIR, 'node_modules/.modules.yaml'), 'utf-8'),
+  ) as { ignoredBuilds?: string[] };
+  const unexpected = (modules.ignoredBuilds ?? [])
+    .map((entry) => entry.replace(/@[^@/]+$/, ''))
+    .filter((name) => !NEST_BLOCKED_BUILDS.has(name));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `pnpm blocked build scripts init's dependencies need: ${unexpected.join(', ')}`,
+    );
+  }
 }
 
 function installedVersion(): string {
@@ -639,12 +721,15 @@ async function main(): Promise<void> {
       `packages:\n  - .\n${NEST_ALLOW_BUILDS}`,
     );
 
-    run('pnpm', ['install'], { cwd: APP_DIR });
+    run('pnpm', ['install'], { cwd: APP_DIR, env: USER_STEP_ENV });
     setBuilder();
     if (BUILDER === 'swc') {
-      run('pnpm', ['add', '-D', '@swc/cli', '@swc/core'], { cwd: APP_DIR });
+      run('pnpm', ['add', '-D', '@swc/cli', '@swc/core'], {
+        cwd: APP_DIR,
+        env: USER_STEP_ENV,
+      });
     }
-    run('pnpm', ['add', packageSpec], { cwd: APP_DIR });
+    run('pnpm', ['add', packageSpec], { cwd: APP_DIR, env: USER_STEP_ENV });
     // An exact version must be the one installed: registry propagation lag
     // must not quietly test an older release in its place.
     if (
@@ -662,9 +747,14 @@ async function main(): Promise<void> {
     );
     // init's own install, as a user runs it: it must succeed on the current
     // pnpm and exit non-zero if it does not.
-    run('pnpm', ['exec', 'nestjs-ssr', '--port', String(VITE_PORT)], {
-      cwd: APP_DIR,
-    });
+    if (INTERACTIVE) {
+      runInitInTerminal();
+    } else {
+      run('pnpm', ['exec', 'nestjs-ssr', '--port', String(VITE_PORT)], {
+        cwd: APP_DIR,
+      });
+    }
+    assertNoNewBlockedBuilds();
 
     assertInitOutput();
     // The app's own checks, before the smoke page replaces its controller:
@@ -702,6 +792,7 @@ async function main(): Promise<void> {
     `CLI init smoke test passed (Nest ${NEST_MAJOR}, ${BUILDER}` +
       `${NEST_MAJOR === '12' ? `, observe ${OBSERVE}` : ''}` +
       `${LATEST_CLI ? ', latest Nest CLI' : ''}` +
+      `${INTERACTIVE ? ', interactive init' : ''}` +
       `${PUBLISHED_PACKAGE ? `, @nestjs-ssr/react@${PUBLISHED_PACKAGE} from npm` : ''})`,
   );
 }
