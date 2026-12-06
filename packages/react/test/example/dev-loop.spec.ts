@@ -22,6 +22,12 @@ const VITE_PORT = Number(process.env.EXAMPLE_VITE_PORT ?? 5198);
 const VIEW = join(EXAMPLE, 'src/views/recipe-list.tsx');
 const SERVICE = join(EXAMPLE, 'src/recipes.service.ts');
 const UPDATE_BUDGET_MS = 2000;
+// The server render follows the browser: Vite hot-updates the open page from
+// source, while the next server render waits for the dev runner to recompile
+// the view and swap it in. A single fetch right after the browser updated
+// raced that (the 2026-10-01 dev-loop flake). Wait for it, bounded, and log
+// the lag so a real slowdown still fails and shows up.
+const SERVER_RENDER_BUDGET_MS = 10_000;
 
 let dev: ChildProcess;
 let output = '';
@@ -113,7 +119,14 @@ test('a view edit updates the page and server rendering without restarting Nest'
   console.log(`view edit visible in the open page after ${elapsed} ms`);
 
   // The next server render includes the edit, from the same Nest process.
-  expect(await serverHtml('/recipes')).toContain('All Recipes (edited)');
+  await waitFor(
+    async () => (await serverHtml('/recipes')).includes('All Recipes (edited)'),
+    SERVER_RENDER_BUDGET_MS,
+    'the view edit in a server render',
+  );
+  console.log(
+    `view edit in the server render after ${Date.now() - started} ms`,
+  );
   await waitFor(
     () =>
       output.slice(logStart).includes('View updated without restarting Nest'),
