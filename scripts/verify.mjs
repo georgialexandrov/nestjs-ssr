@@ -4,7 +4,7 @@
 // enough on their own: v0.4.5 passed them while `nest new` + `init` produced
 // an app that did not compile, so every case here drives a real app.
 //
-//   pnpm verify          all cases
+//   pnpm verify          all cases (about 4 minutes)
 //   pnpm verify --list   print the cases without running them
 //
 // Stops at the first failure and prints which case broke.
@@ -21,6 +21,28 @@ const CASES = [
     name: 'Library builds',
     cwd: ROOT,
     cmd: ['pnpm', 'build:package'],
+  },
+  {
+    // What CI's lint job runs. knip is the one that fails on an import of a
+    // package that is not declared: a fresh app can still pass when the
+    // package happens to be hoisted from Express, while a Fastify or strict
+    // (PnP, no-hoist) install crashes.
+    name: 'Static checks: typecheck, lint, format, knip (undeclared deps), depcruise, security, size, API report',
+    cwd: ROOT,
+    cmd: [
+      'sh',
+      '-c',
+      [
+        'pnpm typecheck',
+        'pnpm lint',
+        'pnpm format:check',
+        'pnpm knip',
+        'pnpm --filter @nestjs-ssr/react depcruise',
+        'pnpm security:check',
+        'pnpm --filter @nestjs-ssr/react size',
+        'pnpm --filter @nestjs-ssr/react api:check',
+      ].join(' && '),
+    ],
   },
   {
     name: 'Unit tests',
@@ -57,11 +79,55 @@ const CASES = [
     cmd: ['pnpm', 'test:cli-init'],
     env: { NEST_MAJOR: '11' },
   },
+  {
+    // Upstream drift: the newest @nestjs/cli from npm, which is what a user
+    // runs today. The pinned cases above cannot see a template change.
+    name: 'Fresh install: latest Nest CLI from npm (Nest 12) + init, prod and dev with hot reload',
+    cwd: PACKAGE,
+    cmd: ['pnpm', 'test:cli-init'],
+    env: { NEST_MAJOR: '12', CLI_INIT_NEST_CLI: 'latest' },
+  },
+  {
+    name: 'Integration, Nest 12: string and stream SSR apps, dev and prod (hydration, layouts, HMR)',
+    cwd: PACKAGE,
+    cmd: ['pnpm', 'test:integration'],
+    env: { NEST_MAJOR: '12' },
+  },
+  {
+    name: 'Integration, Nest 11: string and stream SSR apps, dev and prod (hydration, layouts, HMR)',
+    cwd: PACKAGE,
+    cmd: ['pnpm', 'test:integration'],
+    env: { NEST_MAJOR: '11' },
+  },
+  {
+    name: 'E2E, Nest 12: Express and Fastify, dev and prod (hydration, navigation, SEO, console errors)',
+    cwd: PACKAGE,
+    cmd: [
+      'sh',
+      '-c',
+      'pnpm test:e2e:setup && pnpm test:e2e:dev && pnpm test:e2e:prod',
+    ],
+    env: { NEST_MAJOR: '12' },
+  },
+  {
+    name: 'E2E, Nest 11: Express and Fastify, dev and prod (hydration, navigation, SEO, console errors)',
+    cwd: PACKAGE,
+    cmd: [
+      'sh',
+      '-c',
+      'pnpm test:e2e:setup && pnpm test:e2e:dev && pnpm test:e2e:prod',
+    ],
+    env: { NEST_MAJOR: '11' },
+  },
 ];
 
 // Ports the browser cases bind. A server left over from an earlier run makes
 // them fail with errors that look like real regressions, so refuse up front.
+const INTEGRATION_PORTS = [3001, 3002, 3011, 3012, 5173, 5174];
+const E2E_PORTS = [3021, 3022, 3031, 3032, 5181, 5182];
 const PORTS = [
+  ...INTEGRATION_PORTS,
+  ...E2E_PORTS,
   Number(process.env.EXAMPLE_PORT ?? 3107),
   Number(process.env.EXAMPLE_VITE_PORT ?? 5198),
   Number(process.env.CLI_INIT_SMOKE_PORT ?? 3337),

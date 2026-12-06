@@ -31,6 +31,9 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -173,6 +176,48 @@ jobs:
           fi
           echo "Releasing $PREVIOUS -> $ACTUAL"
 
+      # A stable version cannot be taken back once it is on npm, so it must be
+      # a release candidate that already worked *as published*: its RC was
+      # installed from the registry into a fresh app from the latest Nest CLI
+      # and passed (verify-published below tags it v<rc>-verified), and the
+      # code is identical to that RC. Only the version and changelog differ.
+      # There is deliberately no override: cut an RC first.
+      - name: Require a verified release candidate for a stable release
+        if: steps.version.outputs.prerelease == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          RC=$(git tag --list "v${VERSION}-rc.*" --sort=-v:refname | grep -v -- '-verified$' | head -n1 | sed 's/^v//')
+          if [ -z "$RC" ]; then
+            echo "::error::No release candidate for $VERSION. Release ${VERSION}-rc.1 first; it is verified from npm before $VERSION can ship."
+            exit 1
+          fi
+          if ! git rev-parse -q --verify "refs/tags/v${RC}-verified" >/dev/null; then
+            echo "::error::$RC is the latest candidate for $VERSION but was never verified from npm (no v${RC}-verified tag). Check its Release run, fix, and cut a new RC."
+            exit 1
+          fi
+          if ! git diff --quiet "v${RC}" HEAD -- . \
+              ':(exclude)packages/react/package.json' \
+              ':(exclude)CHANGELOG.md' \
+              ':(exclude)packages/react/README.md'; then
+            echo "::error::Code changed since $RC was verified:"
+            git diff --stat "v${RC}" HEAD -- . ':(exclude)packages/react/package.json' ':(exclude)CHANGELOG.md' ':(exclude)packages/react/README.md'
+            echo "::error::Cut a new RC from this commit."
+            exit 1
+          fi
+          # package.json may differ only in its version field.
+          git show "v${RC}:packages/react/package.json" > /tmp/rc-package.json
+          node -e '
+            const a = require("/tmp/rc-package.json"), b = require("./packages/react/package.json");
+            delete a.version; delete b.version;
+            if (JSON.stringify(a) !== JSON.stringify(b)) {
+              console.error("::error::packages/react/package.json changed beyond the version since the verified RC.");
+              process.exit(1);
+            }'
+          echo "Releasing $VERSION from verified candidate $RC (identical code)."
+
       - name: Commit and tag
         # LEFTHOOK=0 disables the git hooks that `pnpm install` installs via the
         # `prepare` script. Without it, `git commit` re-runs lint, tests, build,
@@ -240,3 +285,59 @@ jobs:
           body_path: CHANGELOG.md
           draft: false
           prerelease: ${{ steps.version.outputs.prerelease }}
+
+  # Install what was just published from npm into fresh apps from the latest
+  # Nest CLI and run the full check, prod and dev with hot reload. This is the
+  # artifact users receive; everything before publishing tested a local build.
+  verify-published:
+    needs: release
+    uses: ./.github/workflows/verify-published.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+
+  # A candidate that works as published is marked, which is what the stable
+  # release step above requires.
+  mark-verified:
+    needs: [release, verify-published]
+    if: needs.release.outputs.prerelease == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Tag v${{ needs.release.outputs.version }}-verified
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git tag "v${VERSION}-verified" "v${VERSION}"
+          git push origin "v${VERSION}-verified"
+
+  report-published-failure:
+    needs: [release, verify-published]
+    if: failure() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+          PRERELEASE: ${{ needs.release.outputs.prerelease }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            IMPACT="It is on the next dist-tag only and cannot be promoted: fix and cut a new RC."
+          else
+            IMPACT="It is on latest: users are installing it now. Deprecate it (npm deprecate @nestjs-ssr/react@$VERSION) and ship a fix."
+          fi
+          gh issue create -R "$GITHUB_REPOSITORY" \
+            --title "Published @nestjs-ssr/react@$VERSION fails on a fresh Nest app" \
+            --body "The post-publish check installed $VERSION from npm into a fresh app from the latest Nest CLI and it failed: $RUN_URL
+
+          $IMPACT"
+

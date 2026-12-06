@@ -1,0 +1,46 @@
+name: Canary
+
+# Every night: does what users install today still work? Runs the published
+# `latest` against the latest Nest CLI. Nothing in this repo changes when
+# upstream does, so without this a new `nest new` template can break every
+# new user (as it did for v0.4.5) with all our checks still green.
+# A failure opens an issue (or comments on the open one).
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify-published.yml
+    with:
+      version: latest
+
+  report:
+    needs: verify
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the canary issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TITLE="Canary: published @nestjs-ssr/react@latest fails on a fresh Nest app"
+          EXISTING=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          BODY="The nightly canary installed @nestjs-ssr/react@latest from npm into a fresh app from the latest Nest CLI and it failed: $RUN_URL
+
+          New users are likely hitting this now. Reproduce with:
+          \`CLI_INIT_NEST_CLI=latest CLI_INIT_PACKAGE=latest pnpm --filter @nestjs-ssr/react test:cli-init\`"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" -R "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi
