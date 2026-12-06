@@ -4,17 +4,34 @@
 // enough on their own: v0.4.5 passed them while `nest new` + `init` produced
 // an app that did not compile, so every case here drives a real app.
 //
-//   pnpm verify          all cases (about 4 minutes)
+//   pnpm verify          all cases (about 10 minutes)
 //   pnpm verify --list   print the cases without running them
+//   pnpm verify --only nest12-npm   run the cases whose name contains this
 //
 // Stops at the first failure and prints which case broke.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE = join(ROOT, 'packages/react');
+
+// Every way a person can set up a new app that we promise works. The list
+// lives in one file, read here, by CI and by the post-publish check, so the
+// three cannot drift apart; RELEASE-CHECKS.md explains each check.
+const { scenarios } = JSON.parse(
+  readFileSync(join(PACKAGE, 'test/cli-init/scenarios.json'), 'utf-8'),
+);
+const FRESH_INSTALL_CASES = scenarios
+  .filter((scenario) => scenario.run.includes('verify'))
+  .map((scenario) => ({
+    name: `Fresh install [${scenario.id}]: ${scenario.title}`,
+    cwd: PACKAGE,
+    cmd: ['pnpm', 'test:cli-init'],
+    env: scenario.env,
+  }));
 
 const CASES = [
   {
@@ -61,38 +78,7 @@ const CASES = [
     cmd: ['pnpm', 'test:example'],
     env: { EXAMPLE_MODE: 'dev' },
   },
-  {
-    name: 'Fresh install: nest new (Nest 12, Observe on, as a person gets it) + init, prod and dev with hot reload',
-    cwd: PACKAGE,
-    cmd: ['pnpm', 'test:cli-init'],
-    env: { NEST_MAJOR: '12', CLI_INIT_OBSERVE: 'on' },
-  },
-  {
-    name: 'Fresh install: nest new (Nest 12, Observe off) + init, prod and dev with hot reload',
-    cwd: PACKAGE,
-    cmd: ['pnpm', 'test:cli-init'],
-    env: { NEST_MAJOR: '12', CLI_INIT_OBSERVE: 'off' },
-  },
-  {
-    name: 'Fresh install: nest new (Nest 11) + init, prod and dev with hot reload',
-    cwd: PACKAGE,
-    cmd: ['pnpm', 'test:cli-init'],
-    env: { NEST_MAJOR: '11' },
-  },
-  {
-    name: 'Fresh install: init run in a terminal under pnpm exec (answers its prompt, or says why it cannot ask)',
-    cwd: PACKAGE,
-    cmd: ['pnpm', 'test:cli-init'],
-    env: { NEST_MAJOR: '12', CLI_INIT_INTERACTIVE: '1' },
-  },
-  {
-    // Upstream drift: the newest @nestjs/cli from npm, which is what a user
-    // runs today. The pinned cases above cannot see a template change.
-    name: 'Fresh install: latest Nest CLI from npm (Nest 12) + init, prod and dev with hot reload',
-    cwd: PACKAGE,
-    cmd: ['pnpm', 'test:cli-init'],
-    env: { NEST_MAJOR: '12', CLI_INIT_NEST_CLI: 'latest' },
-  },
+  ...FRESH_INSTALL_CASES,
   {
     name: 'Integration, Nest 12: string and stream SSR apps, dev and prod (hydration, layouts, HMR)',
     cwd: PACKAGE,
@@ -181,9 +167,17 @@ async function main() {
     process.exit(1);
   }
 
+  const onlyAt = process.argv.indexOf('--only');
+  const only = onlyAt > 0 ? process.argv[onlyAt + 1] : undefined;
+  const cases = only ? CASES.filter((c) => c.name.includes(only)) : CASES;
+  if (cases.length === 0) {
+    console.error(`verify: no case matches ${only}`);
+    process.exit(1);
+  }
+
   const results = [];
-  for (const [i, c] of CASES.entries()) {
-    console.log(`\n━━ [${i + 1}/${CASES.length}] ${c.name}`);
+  for (const [i, c] of cases.entries()) {
+    console.log(`\n━━ [${i + 1}/${cases.length}] ${c.name}`);
     const started = Date.now();
     const { status } = spawnSync(c.cmd[0], c.cmd.slice(1), {
       cwd: c.cwd,
@@ -199,7 +193,7 @@ async function main() {
   for (const r of results) {
     console.log(`${r.ok ? '✔' : '✘'} ${r.name} (${seconds(r.took)})`);
   }
-  for (const c of CASES.slice(results.length)) {
+  for (const c of cases.slice(results.length)) {
     console.log(`– ${c.name} (not run)`);
   }
 

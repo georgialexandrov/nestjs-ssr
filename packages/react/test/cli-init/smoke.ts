@@ -1,5 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -8,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'fs';
+import { connect } from 'net';
 import { tmpdir } from 'os';
 import { delimiter, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -22,20 +24,39 @@ const REPO_ROOT = join(PACKAGE_ROOT, '../..');
 // its own schematics, as `npx @nestjs/cli new` does for a user, instead of
 // the versions pinned in this repo. Pinned is reproducible; latest is what
 // users get, and only it notices an upstream template change.
-const LATEST_CLI = process.env.CLI_INIT_NEST_CLI === 'latest';
+/**
+ * A scenario setting, one of `allowed` (the first is the default). Anything
+ * else stops the run: a typo or a mangled value once made every scenario
+ * quietly test the default setup and pass.
+ */
+function setting<T extends string>(name: string, allowed: readonly T[]): T {
+  const value = process.env[name]?.trim();
+  if (value === undefined || value === '') return allowed[0];
+  if (!(allowed as readonly string[]).includes(value)) {
+    throw new Error(
+      `${name} must be one of ${allowed.join(', ')}; got "${value}"`,
+    );
+  }
+  return value as T;
+}
+
+const LATEST_CLI =
+  setting('CLI_INIT_NEST_CLI', ['pinned', 'latest'] as const) === 'latest';
 // CLI_INIT_PACKAGE=<version or dist-tag> installs @nestjs-ssr/react from the
 // npm registry instead of packing this checkout: the artifact users receive.
 const PUBLISHED_PACKAGE = process.env.CLI_INIT_PACKAGE?.trim() || undefined;
-// With the latest CLI the app is scaffolded outside the repo: `nest new`
-// resolves its schematics collection from the working directory upward, and
-// inside the repo it would find the pinned one.
-// A fresh private directory per run (mkdtemp: unique name, mode 0700), not a
-// fixed path in the shared temp dir that another user could pre-create.
-const FIXTURES_DIR = LATEST_CLI
-  ? mkdtempSync(join(tmpdir(), 'nestjs-ssr-cli-init-'))
-  : join(__dirname, 'fixtures');
+// The pinned CLI scaffolds here, inside the repo: `nest new` resolves its
+// schematics collection from the working directory upward, and only here does
+// it find the pinned one. The latest CLI scaffolds in WORK_DIR directly.
+const SCAFFOLD_DIR = join(__dirname, 'fixtures');
+// Everything else happens outside the repo, as on a user's machine: npm, yarn
+// and bun would find the monorepo's workspace above the app, and init picks
+// the package manager from the nearest lockfile. A fresh private directory
+// per run (mkdtemp: unique name, mode 0700), not a fixed path in the shared
+// temp dir that another user could pre-create.
+const WORK_DIR = mkdtempSync(join(tmpdir(), 'nestjs-ssr-cli-init-'));
 const APP_NAME = 'cli-init-smoke-app';
-const APP_DIR = join(FIXTURES_DIR, APP_NAME);
+const APP_DIR = join(WORK_DIR, APP_NAME);
 const ROOT_LOCKFILE = join(REPO_ROOT, 'pnpm-lock.yaml');
 
 // The fresh app must see only what it installed, as on a user's machine.
@@ -57,7 +78,7 @@ const VITE_PORT = Number(process.env.CLI_INIT_SMOKE_VITE_PORT ?? 5199);
 const KEEP_FIXTURE = process.env.KEEP_CLI_INIT_SMOKE === '1';
 // The app `nest new` scaffolds: Nest 12 makes an ES module project, Nest 11 a
 // CommonJS one. The builder is the one in nest-cli.json.
-const NEST_MAJOR = process.env.NEST_MAJOR === '11' ? '11' : '12';
+const NEST_MAJOR = setting('NEST_MAJOR', ['12', '11'] as const);
 // The fixture sits inside this package, and `nest new` resolves its
 // schematics collection from the working directory upward, so a bare
 // `nest new` would scaffold from this package's (Nest 12) collection whatever
@@ -76,9 +97,27 @@ const NEST_SCHEMATICS =
 // template ends the root imports array with a trailing comma, which init once
 // turned into a hole. Default to what a person gets by pressing Enter; `off`
 // covers the other answer. The Nest 11 CLI has no such prompt.
-const OBSERVE = process.env.CLI_INIT_OBSERVE === 'off' ? 'off' : 'on';
-const BUILDER = (process.env.CLI_INIT_BUILDER ?? 'tsc') as
-  'tsc' | 'swc' | 'webpack';
+const OBSERVE = setting('CLI_INIT_OBSERVE', ['on', 'off'] as const);
+const BUILDER = setting('CLI_INIT_BUILDER', ['tsc', 'swc', 'webpack'] as const);
+// The package manager `nest new` is told to use and every later command runs
+// with. yarn (classic) and bun are installed into WORK_DIR, as `npm i -g`
+// would; pnpm and npm come with the environment.
+const PM = setting('CLI_INIT_PM', ['pnpm', 'npm', 'yarn', 'bun'] as const);
+const ADAPTER = setting('CLI_INIT_ADAPTER', ['express', 'fastify'] as const);
+const MODE = setting('CLI_INIT_MODE', ['string', 'stream'] as const);
+const EXAMPLES = setting('CLI_INIT_EXAMPLES', ['on', 'off'] as const) === 'on';
+// exec: add the package, then run its `nestjs-ssr` bin with the package
+// manager. npx: the command the docs give, `npx @nestjs-ssr/react`, with
+// nothing installed first; init installs itself at its own version, so this
+// needs that version on the registry (CLI_INIT_PACKAGE).
+const INIT_COMMAND = setting('CLI_INIT_COMMAND', ['exec', 'npx'] as const);
+if (INIT_COMMAND === 'npx' && !process.env.CLI_INIT_PACKAGE?.trim()) {
+  throw new Error(
+    'CLI_INIT_COMMAND=npx installs from the registry; set CLI_INIT_PACKAGE',
+  );
+}
+/** Service edits in a row after the first restart; each must come back. */
+const RESTART_LOOP = 5;
 // What a user approves (`pnpm approve-builds`) after `nest new` on pnpm 11+.
 // Nest 11's Jest also brings @parcel/watcher, which nobody approves: init's
 // own install must not fail on it (it once did, before any of our code ran).
@@ -98,7 +137,8 @@ const USER_STEP_ENV = { PNPM_CONFIG_STRICT_DEP_BUILDS: 'false' };
 // and answers its prompt with Stream. Where the terminal cannot deliver the
 // answer (pnpm 12 runs `pnpm exec` children in their own process group on
 // Linux), init must not ask, and must say how to choose instead of hanging.
-const INTERACTIVE = process.env.CLI_INIT_INTERACTIVE === '1';
+const INTERACTIVE =
+  setting('CLI_INIT_INTERACTIVE', ['0', '1'] as const) === '1';
 const PTY_DRIVER = `
 import os, pty, select, sys, time
 pid, fd = pty.fork()
@@ -135,35 +175,189 @@ function run(
   console.log(`$ ${display}`);
   execFileSync(command, args, {
     cwd: options.cwd,
-    stdio: 'inherit',
+    // No stdin: run from a terminal, init would otherwise ask and wait. The
+    // terminal case is CLI_INIT_INTERACTIVE, driven on purpose.
+    stdio: ['ignore', 'inherit', 'inherit'],
     env: { ...process.env, ...options.env },
   });
 }
 
-function cleanFixture(): void {
-  rmSync(APP_DIR, { recursive: true, force: true });
-  if (existsSync(FIXTURES_DIR)) {
-    for (const file of readdirSync(FIXTURES_DIR)) {
-      if (file.endsWith('.tgz')) {
-        rmSync(join(FIXTURES_DIR, file), { force: true });
-      }
-    }
+function pmAdd(specs: string[], dev = false): [string, string[]] {
+  if (PM === 'npm') {
+    return ['npm', ['install', ...(dev ? ['--save-dev'] : []), ...specs]];
+  }
+  return [PM, ['add', ...(dev ? ['--dev'] : []), ...specs]];
+}
+
+/** Runs a bin from the app's node_modules, the way each manager does it. */
+function pmExec(bin: string, args: string[]): [string, string[]] {
+  switch (PM) {
+    case 'pnpm':
+      return ['pnpm', ['exec', bin, ...args]];
+    case 'npm':
+      return ['npm', ['exec', '--', bin, ...args]];
+    case 'yarn':
+      return ['yarn', [bin, ...args]];
+    case 'bun':
+      return ['bunx', [bin, ...args]];
   }
 }
 
+function pmRun(script: string): [string, string[]] {
+  return [PM, ['run', script]];
+}
+
+function installPackageManager(): void {
+  if (PM === 'pnpm' || PM === 'npm') return;
+  const prefix = join(WORK_DIR, 'package-manager');
+  mkdirSync(prefix, { recursive: true });
+  run(
+    'npm',
+    [
+      'install',
+      '--prefix',
+      prefix,
+      '--no-save',
+      '--no-audit',
+      '--no-fund',
+      PM === 'yarn' ? 'yarn@1' : 'bun',
+    ],
+    { cwd: prefix },
+  );
+  if (PM === 'bun') {
+    // bun's postinstall puts the platform binary in place. npm 12 blocks
+    // install scripts it was not told to allow; run it as approving would.
+    run(process.execPath, ['install.js'], {
+      cwd: join(prefix, 'node_modules/bun'),
+    });
+  }
+  process.env.PATH = `${join(prefix, 'node_modules/.bin')}${delimiter}${process.env.PATH}`;
+  run(PM, ['--version'], { cwd: prefix });
+}
+
+function initArgs(): string[] {
+  return [
+    '--port',
+    String(VITE_PORT),
+    ...(MODE === 'stream' ? ['--mode', 'stream'] : []),
+    ...(EXAMPLES ? [] : ['--no-examples']),
+  ];
+}
+
+function initCommand(): [string, string[]] {
+  return INIT_COMMAND === 'npx'
+    ? [
+        'npx',
+        ['--yes', `@nestjs-ssr/react@${PUBLISHED_PACKAGE}`, ...initArgs()],
+      ]
+    : pmExec('nestjs-ssr', initArgs());
+}
+
+/** Switches the scaffolded app to Fastify, as the Nest docs describe. */
+function useFastify(): void {
+  run(
+    ...pmAdd([
+      `@nestjs/platform-fastify@^${NEST_MAJOR}`,
+      '@fastify/static',
+      'fastify',
+    ]),
+    { cwd: APP_DIR, env: USER_STEP_ENV },
+  );
+  const path = join(APP_DIR, 'src/main.ts');
+  const main = readFileSync(path, 'utf-8');
+  // Nest 12 with Observe passes options after the module; the adapter goes
+  // between them: create(AppModule, new FastifyAdapter(), { instrument }).
+  const fastify = main.replace(
+    'NestFactory.create(AppModule',
+    'NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()',
+  );
+  if (fastify === main) {
+    throw new Error(
+      "src/main.ts no longer calls NestFactory.create(AppModule...); update the smoke test's Fastify step",
+    );
+  }
+  writeFileSync(
+    path,
+    `import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';\n${fastify}`,
+  );
+}
+
+/** Running init again must change nothing and exit 0. */
+function assertInitIsIdempotent(): void {
+  const files = [
+    'src/app.module.ts',
+    'src/main.ts',
+    'package.json',
+    'tsconfig.json',
+    'nest-cli.json',
+  ];
+  const read = (file: string) => readFileSync(join(APP_DIR, file), 'utf-8');
+  const before = files.map(read);
+  run(...pmExec('nestjs-ssr', [...initArgs(), '--skip-install']), {
+    cwd: APP_DIR,
+  });
+  const changed = files.filter((file, i) => read(file) !== before[i]);
+  if (changed.length > 0) {
+    throw new Error(`Running init a second time changed ${changed.join(', ')}`);
+  }
+}
+
+function assertInstalledVersion(): void {
+  // An exact version must be the one installed: registry propagation lag
+  // must not quietly test an older release in its place.
+  if (
+    PUBLISHED_PACKAGE &&
+    /^\d+\.\d+\.\d+/.test(PUBLISHED_PACKAGE) &&
+    installedVersion() !== PUBLISHED_PACKAGE
+  ) {
+    throw new Error(
+      `Asked for @nestjs-ssr/react@${PUBLISHED_PACKAGE}, installed ${installedVersion()}`,
+    );
+  }
+}
+
+function portInUse(port: number, host: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+}
+
+async function portsStillTaken(): Promise<number[]> {
+  const taken: number[] = [];
+  for (const port of [NEST_PORT, VITE_PORT]) {
+    if (
+      (await portInUse(port, '127.0.0.1')) ||
+      (await portInUse(port, '::1'))
+    ) {
+      taken.push(port);
+    }
+  }
+  return taken;
+}
+
+function cleanFixture(): void {
+  rmSync(join(SCAFFOLD_DIR, APP_NAME), { recursive: true, force: true });
+  rmSync(WORK_DIR, { recursive: true, force: true });
+}
+
 function findPackedTarball(): string {
-  const tarball = readdirSync(FIXTURES_DIR).find(
+  const tarball = readdirSync(WORK_DIR).find(
     (file) => file.startsWith('nestjs-ssr-react-') && file.endsWith('.tgz'),
   );
   if (!tarball) {
     throw new Error('Could not find @nestjs-ssr/react tarball after pnpm pack');
   }
-  return join(FIXTURES_DIR, tarball);
+  return join(WORK_DIR, tarball);
 }
 
 /** Install the newest Nest CLI of this major outside the repo; returns its bin. */
 function installLatestNestCli(): string {
-  const prefix = join(FIXTURES_DIR, `nest-cli-${NEST_MAJOR}`);
+  const prefix = join(WORK_DIR, `nest-cli-${NEST_MAJOR}`);
   rmSync(prefix, { recursive: true, force: true });
   mkdirSync(prefix, { recursive: true });
   const tag = NEST_MAJOR === '11' ? '11' : 'latest';
@@ -194,7 +388,8 @@ function installLatestNestCli(): string {
 }
 
 function runInitInTerminal(): void {
-  const command = ['pnpm', 'exec', 'nestjs-ssr', '--port', String(VITE_PORT)];
+  const [bin, args] = initCommand();
+  const command = [bin, ...args];
   console.log(`$ ${command.join(' ')}   (in a pseudo-terminal, answering 2)`);
   const output = execFileSync('python3', ['-c', PTY_DRIVER, ...command], {
     cwd: APP_DIR,
@@ -357,6 +552,19 @@ function assertInitOutput(): void {
   if (!packageJson.scripts['dev:vite']?.includes(String(VITE_PORT))) {
     throw new Error('init did not configure the requested Vite port');
   }
+  if (MODE === 'stream' && !appModule.includes("mode: 'stream'")) {
+    throw new Error('init --mode stream did not configure streaming');
+  }
+  if (existsSync(join(APP_DIR, 'src/views/welcome.tsx')) !== EXAMPLES) {
+    throw new Error(
+      EXAMPLES
+        ? 'init did not add the starter pages'
+        : 'init --no-examples still added the starter pages',
+    );
+  }
+  if (/,\s*,|\[\s*,/.test(appModule)) {
+    throw new Error('init left a hole in an array in src/app.module.ts');
+  }
 }
 
 async function waitForServer(
@@ -410,7 +618,8 @@ async function verifyRunningApp(): Promise<void> {
     throw new Error(`${entry} is missing, so \`start:prod\` would fail`);
   }
   // The script itself, not the entry, so a broken start:prod fails here.
-  const proc = spawn('pnpm', ['start:prod'], {
+  const [prodBin, prodArgs] = pmRun('start:prod');
+  const proc = spawn(prodBin, prodArgs, {
     cwd: APP_DIR,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -442,41 +651,92 @@ async function verifyRunningApp(): Promise<void> {
 
     browser = await chromium.launch();
     const page = await browser.newPage();
-    const consoleMessages: string[] = [];
-    page.on('console', (message) => {
-      const text = message.text();
-      if (
-        message.type() === 'error' ||
-        text.toLowerCase().includes('hydration') ||
-        text.toLowerCase().includes('mismatch')
-      ) {
-        consoleMessages.push(text);
-      }
-    });
+    const problems = watchForProblems(page);
 
     await page.goto(`http://localhost:${NEST_PORT}`);
-    await page.getByTestId('increment').click();
+    await waitForHydration(page);
     const count = await page.getByTestId('count').textContent();
     if (count !== '3') {
       throw new Error(`Expected hydrated counter to reach 3, got ${count}`);
     }
 
-    const hydrationErrors = consoleMessages.filter((message) => {
-      const normalized = message.toLowerCase();
-      return (
-        normalized.includes('hydration') ||
-        normalized.includes('mismatch') ||
-        normalized.includes('did not match')
-      );
-    });
-    if (hydrationErrors.length > 0) {
+    if (EXAMPLES) await verifyStarterPage(page);
+
+    if (problems.length > 0) {
       throw new Error(
-        `Hydration warnings found:\n${hydrationErrors.join('\n')}`,
+        `The production pages logged errors or failed requests:\n${problems.join('\n')}`,
       );
     }
   } finally {
     await browser?.close();
     stopProcess(proc);
+  }
+}
+
+/**
+ * Every console error (hydration warnings included), uncaught page error and
+ * failed request (an asset that 404s) on the page, as a list to assert empty.
+ */
+function watchForProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    const text = message.text();
+    if (
+      message.type() === 'error' ||
+      /hydration|mismatch|did not match/i.test(text)
+    ) {
+      problems.push(`console: ${text}`);
+    }
+  });
+  page.on('pageerror', (error) =>
+    problems.push(`page error: ${error.message}`),
+  );
+  page.on('response', (response) => {
+    if (response.status() >= 400) {
+      problems.push(`${response.status()} ${response.url()}`);
+    }
+  });
+  return problems;
+}
+
+/** The starter page init adds: rendered, hydrated, and its theme cookie read on the server. */
+async function verifyStarterPage(page: Page): Promise<void> {
+  const url = `http://localhost:${NEST_PORT}/welcome`;
+  const response = await fetch(url);
+  const html = await response.text();
+  if (
+    response.status !== 200 ||
+    !html.includes('Your NestJS app renders React.')
+  ) {
+    throw new Error(
+      `/welcome did not server-render the starter page (${response.status})`,
+    );
+  }
+  await page.goto(url);
+  await page.waitForFunction(
+    () => performance.getEntriesByName('nestjs-ssr:hydrate').length > 0,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await page.getByRole('button', { name: 'Clicked 0 times' }).click();
+  await page
+    .getByRole('button', { name: 'Clicked 1 time', exact: true })
+    .waitFor({ timeout: 5_000 })
+    .catch(() => {
+      throw new Error('The starter page button did not count: not hydrated');
+    });
+  await page.locator('header .toggle').click();
+  const theme = (await page.context().cookies()).find(
+    (cookie) => cookie.name === 'theme',
+  )?.value;
+  if (theme !== 'dark' && theme !== 'light') {
+    throw new Error(`The theme toggle did not set the theme cookie (${theme})`);
+  }
+  const reloaded = await page.goto(url);
+  if (!(await reloaded?.text())?.includes(`data-theme="${theme}"`)) {
+    throw new Error(
+      `After a reload the server did not render the theme from the cookie (${theme})`,
+    );
   }
 }
 
@@ -497,7 +757,8 @@ function setBuilder(): void {
  */
 async function verifyDevAfterBuild(): Promise<void> {
   const logs: string[] = [];
-  const proc = spawn('pnpm', ['start:dev'], {
+  const [devBin, devArgs] = pmRun('start:dev');
+  const proc = spawn(devBin, devArgs, {
     cwd: APP_DIR,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -544,6 +805,8 @@ async function verifyDevAfterBuild(): Promise<void> {
     // would wipe the marker) can be told apart from a hot update.
     browser = await chromium.launch();
     const page = await browser.newPage();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto(`http://localhost:${NEST_PORT}`);
     await waitForHydration(page);
     await page.evaluate(() => {
@@ -633,6 +896,59 @@ async function verifyDevAfterBuild(): Promise<void> {
         'After a Nest restart, the view edit reloaded the page instead of hot-updating it.',
       );
     }
+    if (pageErrors.length > 0) {
+      throw new Error(`The page threw in dev mode:\n${pageErrors.join('\n')}`);
+    }
+    await browser.close();
+    browser = undefined;
+
+    // A working session edits code all day: every restart must come back,
+    // and none may find the previous Nest still holding the port.
+    for (let i = 1; i <= RESTART_LOOP; i++) {
+      const from = output().length;
+      writeFileSync(
+        service,
+        `${readFileSync(service, 'utf-8')}\nexport const SMOKE_LOOP_${i} = ${Date.now()};\n`,
+      );
+      await waitFor(
+        async () =>
+          /Restarting Nest[\s\S]*successfully started/.test(
+            output().slice(from),
+          ),
+        `restart ${i} of ${RESTART_LOOP} to finish`,
+      );
+      await waitFor(
+        async () => (await html()).includes('Increment (edited twice)'),
+        `the server after restart ${i} of ${RESTART_LOOP}`,
+      );
+    }
+    if (output().includes('EADDRINUSE')) {
+      throw new Error(
+        `A restart found its port still taken (EADDRINUSE).\n${output()}`,
+      );
+    }
+
+    // Ctrl-C: the whole dev session stops and gives both ports back.
+    process.kill(-proc.pid!, 'SIGINT');
+    const exitedAt = Date.now();
+    while (proc.exitCode === null && proc.signalCode === null) {
+      if (Date.now() - exitedAt > 10_000) {
+        throw new Error(
+          `start:dev did not exit within 10 s of Ctrl-C.\n${output()}`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    let taken = await portsStillTaken();
+    for (let wait = 0; taken.length > 0 && wait < 25; wait++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      taken = await portsStillTaken();
+    }
+    if (taken.length > 0) {
+      throw new Error(
+        `After Ctrl-C, port(s) ${taken.join(', ')} were still in use: a process outlived the dev session`,
+      );
+    }
   } finally {
     await browser?.close();
     stopProcess(proc);
@@ -665,8 +981,8 @@ async function tabSurvived(page: Page): Promise<boolean> {
 }
 
 async function main(): Promise<void> {
-  mkdirSync(FIXTURES_DIR, { recursive: true });
-  cleanFixture();
+  mkdirSync(SCAFFOLD_DIR, { recursive: true });
+  rmSync(join(SCAFFOLD_DIR, APP_NAME), { recursive: true, force: true });
   const rootLockfileBefore = readRootLockfile();
   let scenarioError: unknown;
 
@@ -676,7 +992,7 @@ async function main(): Promise<void> {
       packageSpec = `@nestjs-ssr/react@${PUBLISHED_PACKAGE}`;
     } else {
       run('pnpm', ['build'], { cwd: PACKAGE_ROOT });
-      run('pnpm', ['pack', '--pack-destination', FIXTURES_DIR], {
+      run('pnpm', ['pack', '--pack-destination', WORK_DIR], {
         cwd: PACKAGE_ROOT,
       });
       packageSpec = findPackedTarball();
@@ -686,6 +1002,7 @@ async function main(): Promise<void> {
     // node_modules/.bin, and npx runs the `nest` it finds there (the pinned
     // CLI) whatever version is asked for. Install the requested CLI into its
     // own prefix and run its binary by path, as a global install would.
+    installPackageManager();
     const [nestCommand, ...nestPrefix] = LATEST_CLI
       ? [process.execPath, installLatestNestCli()]
       : [process.execPath, NEST_CLI];
@@ -697,15 +1014,19 @@ async function main(): Promise<void> {
         APP_NAME,
         ...(LATEST_CLI ? [] : ['--collection', NEST_SCHEMATICS]),
         '--package-manager',
-        'pnpm',
+        PM,
         '--skip-git',
         '--skip-install',
         ...(NEST_MAJOR === '12'
           ? [OBSERVE === 'on' ? '--observe' : '--no-observe']
           : []),
       ],
-      { cwd: FIXTURES_DIR },
+      { cwd: LATEST_CLI ? WORK_DIR : SCAFFOLD_DIR },
     );
+    if (!LATEST_CLI) {
+      cpSync(join(SCAFFOLD_DIR, APP_NAME), APP_DIR, { recursive: true });
+      rmSync(join(SCAFFOLD_DIR, APP_NAME), { recursive: true, force: true });
+    }
     const scaffolded = (
       JSON.parse(readFileSync(join(APP_DIR, 'package.json'), 'utf-8')) as {
         dependencies: Record<string, string>;
@@ -716,64 +1037,61 @@ async function main(): Promise<void> {
         `Asked for a Nest ${NEST_MAJOR} app, got @nestjs/core ${scaffolded}`,
       );
     }
-    writeFileSync(
-      join(APP_DIR, 'pnpm-workspace.yaml'),
-      `packages:\n  - .\n${NEST_ALLOW_BUILDS}`,
-    );
+    if (PM === 'pnpm') {
+      writeFileSync(
+        join(APP_DIR, 'pnpm-workspace.yaml'),
+        `packages:\n  - .\n${NEST_ALLOW_BUILDS}`,
+      );
+    }
 
-    run('pnpm', ['install'], { cwd: APP_DIR, env: USER_STEP_ENV });
+    run(PM, ['install'], { cwd: APP_DIR, env: USER_STEP_ENV });
     setBuilder();
     if (BUILDER === 'swc') {
-      run('pnpm', ['add', '-D', '@swc/cli', '@swc/core'], {
+      run(...pmAdd(['@swc/cli', '@swc/core'], true), {
         cwd: APP_DIR,
         env: USER_STEP_ENV,
       });
     }
-    run('pnpm', ['add', packageSpec], { cwd: APP_DIR, env: USER_STEP_ENV });
-    // An exact version must be the one installed: registry propagation lag
-    // must not quietly test an older release in its place.
-    if (
-      PUBLISHED_PACKAGE &&
-      /^\d+\.\d+\.\d+/.test(PUBLISHED_PACKAGE) &&
-      installedVersion() !== PUBLISHED_PACKAGE
-    ) {
-      throw new Error(
-        `Asked for @nestjs-ssr/react@${PUBLISHED_PACKAGE}, installed ${installedVersion()}`,
-      );
+    if (ADAPTER === 'fastify') useFastify();
+    if (INIT_COMMAND === 'exec') {
+      run(...pmAdd([packageSpec]), { cwd: APP_DIR, env: USER_STEP_ENV });
+      assertInstalledVersion();
     }
     console.log(
-      `Testing @nestjs-ssr/react ${installedVersion()} from ${PUBLISHED_PACKAGE ? 'the npm registry' : 'this checkout'}, ` +
-        `Nest CLI ${LATEST_CLI ? 'latest' : 'pinned'}`,
+      `Testing @nestjs-ssr/react ${PUBLISHED_PACKAGE ?? installedVersion()} from ${PUBLISHED_PACKAGE ? 'the npm registry' : 'this checkout'}, ` +
+        `${PM}, Nest CLI ${LATEST_CLI ? 'latest' : 'pinned'}, init via ${INIT_COMMAND === 'npx' ? 'npx @nestjs-ssr/react' : `${PM} exec`}`,
     );
     // init's own install, as a user runs it: it must succeed on the current
-    // pnpm and exit non-zero if it does not.
+    // package manager and exit non-zero if it does not.
     if (INTERACTIVE) {
       runInitInTerminal();
     } else {
-      run('pnpm', ['exec', 'nestjs-ssr', '--port', String(VITE_PORT)], {
-        cwd: APP_DIR,
-      });
+      run(...initCommand(), { cwd: APP_DIR });
     }
-    assertNoNewBlockedBuilds();
+    if (INIT_COMMAND === 'npx') assertInstalledVersion();
+    if (PM === 'pnpm') assertNoNewBlockedBuilds();
 
     assertInitOutput();
+    assertInitIsIdempotent();
     // The app's own checks, before the smoke page replaces its controller:
     // init promises to leave them working.
-    run('pnpm', ['exec', 'tsc', '--noEmit', '-p', 'tsconfig.json'], {
-      cwd: APP_DIR,
-    });
-    run('pnpm', ['test'], { cwd: APP_DIR });
+    run(
+      join(APP_DIR, 'node_modules/.bin/tsc'),
+      ['--noEmit', '-p', 'tsconfig.json'],
+      { cwd: APP_DIR },
+    );
+    run(...pmRun('test'), { cwd: APP_DIR });
     writeSmokePage();
-    run('pnpm', ['build'], { cwd: APP_DIR });
+    run(...pmRun('build'), { cwd: APP_DIR });
     await verifyRunningApp();
     await verifyDevAfterBuild();
   } catch (error) {
     scenarioError = error;
   } finally {
-    if (!KEEP_FIXTURE) {
+    if (KEEP_FIXTURE) {
+      console.log(`Kept the app at ${APP_DIR}`);
+    } else {
       cleanFixture();
-      // The per-run temp directory itself, with the CLI installed in it.
-      if (LATEST_CLI) rmSync(FIXTURES_DIR, { recursive: true, force: true });
     }
   }
 
@@ -792,7 +1110,9 @@ async function main(): Promise<void> {
     `CLI init smoke test passed (Nest ${NEST_MAJOR}, ${BUILDER}` +
       `${NEST_MAJOR === '12' ? `, observe ${OBSERVE}` : ''}` +
       `${LATEST_CLI ? ', latest Nest CLI' : ''}` +
-      `${INTERACTIVE ? ', interactive init' : ''}` +
+      `${INTERACTIVE ? ', interactive init' : ''}, ${PM}, ${ADAPTER}, ${MODE}` +
+      `${EXAMPLES ? '' : ', no examples'}` +
+      `${INIT_COMMAND === 'npx' ? ', npx @nestjs-ssr/react' : ''}` +
       `${PUBLISHED_PACKAGE ? `, @nestjs-ssr/react@${PUBLISHED_PACKAGE} from npm` : ''})`,
   );
 }

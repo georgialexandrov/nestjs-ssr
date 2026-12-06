@@ -2,9 +2,9 @@ name: Verify published package
 
 # Installs @nestjs-ssr/react from the npm registry — the artifact users get,
 # not a local tarball — into a fresh app from the *latest* Nest CLI, then runs
-# the full fresh-install check: init, type-check, production build, SSR and
-# hydration, and dev mode with hot reload in an open browser tab (before and
-# after a Nest restart).
+# every scenario in test/cli-init/scenarios.json marked `published`: init,
+# type-check, production build, SSR and hydration, and dev mode with hot
+# reload, restarts and shutdown. Checks: RELEASE-CHECKS.md.
 #
 # Called by Release right after publishing, and nightly by Canary against
 # `latest`. v0.4.5 passed every pre-release check and still broke for new
@@ -30,21 +30,29 @@ permissions:
   contents: read
 
 jobs:
+  # Which scenarios: test/cli-init/scenarios.json, entries whose `run`
+  # includes `published`. Each runs with the latest Nest CLI and the package
+  # from the registry, as a new user gets them.
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: list
+        run: |
+          echo "matrix=$(jq -c '[.scenarios[] | select(.run | index("published")) | {id, env}]' packages/react/test/cli-init/scenarios.json)" >> "$GITHUB_OUTPUT"
+
   fresh-install:
+    needs: scenarios
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # What a person gets from `nest new` today: latest CLI, Observe on.
-          - nest: 12
-            observe: 'on'
-          - nest: 12
-            observe: 'off'
-          - nest: 11
-            observe: 'on'
+        scenario: ${{ fromJSON(needs.scenarios.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -67,11 +75,12 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/react
 
-      - name: '@nestjs-ssr/react@${{ inputs.version }} on a fresh Nest ${{ matrix.nest }} app (latest CLI, observe ${{ matrix.observe }})'
-        run: pnpm test:cli-init
+      - name: '@nestjs-ssr/react@${{ inputs.version }}: ${{ matrix.scenario.id }}'
+        run: |
+          eval "$(jq -r 'to_entries[] | "export \(.key)=\(.value | @sh)"' <<< "$SCENARIO_ENV")"
+          pnpm test:cli-init
         working-directory: packages/react
         env:
-          NEST_MAJOR: ${{ matrix.nest }}
-          CLI_INIT_OBSERVE: ${{ matrix.observe }}
+          SCENARIO_ENV: ${{ toJSON(matrix.scenario.env) }}
           CLI_INIT_NEST_CLI: latest
           CLI_INIT_PACKAGE: ${{ inputs.version }}
