@@ -146,6 +146,10 @@ async function createFixture(config: FixtureConfig): Promise<void> {
       'pnpm',
       '--skip-git',
       '--skip-install',
+      // Nest 12 schematics >= 12.0.17 wire @nestjs/observe into app.module and
+      // main.ts. These fixtures replace app.module, which would leave main.ts
+      // importing an export that no longer exists. Nest 11 has no such flag.
+      ...(NEST_MAJOR === 12 ? ['--no-observe'] : []),
     ],
     {
       cwd: FIXTURES_DIR,

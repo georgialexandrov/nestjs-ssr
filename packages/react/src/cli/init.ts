@@ -812,10 +812,13 @@ export default defineConfig(({ isSsrBuild }) => ({
                 `$1${renderModuleConfigLine}`,
               );
             } else {
-              // Has existing imports - add at the end
+              // Has existing imports - add at the end. Drop a trailing comma
+              // first (Nest 12's `nest new` template ends with one), or the
+              // appended ", X" leaves a hole that type-checks as undefined.
               appModule = appModule.replace(
                 importsPattern,
-                `$1$2, ${renderModuleConfigLine}`,
+                (_match, open: string, body: string) =>
+                  `${open}${body.replace(/,\s*$/, '')}, ${renderModuleConfigLine}`,
               );
             }
             updated = true;
@@ -971,7 +974,7 @@ export default defineConfig(({ isSsrBuild }) => ({
           // Pinned to the pair the library is tested against.
           vite: '8.3.7',
           '@vitejs/plugin-react': '6.2.1',
-          'http-proxy-middleware': '^4.2.0',
+          'http-proxy-middleware': '^4.2.2',
         };
 
         const requiredDevDeps: Record<string, string> = {

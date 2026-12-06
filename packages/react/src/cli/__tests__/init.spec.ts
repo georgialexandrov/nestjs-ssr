@@ -460,6 +460,31 @@ export class AppModule {}
     );
   });
 
+  it('appends to an imports array that ends in a trailing comma without leaving a hole', () => {
+    // Nest 12's current `nest new` template ends its imports array with a
+    // multi-line ObserveModule.forRoot({...}), call and a trailing comma.
+    const projectDir = createProject({
+      appModuleTs: `import { Module } from '@nestjs/common';
+
+@Module({
+  imports: [
+    ObserveModule.forRoot({
+      serviceId: 'app',
+    }),
+  ],
+  controllers: [],
+  providers: [],
+})
+export class AppModule {}
+`,
+    });
+    runInit(projectDir);
+
+    const appModule = read(projectDir, 'src/app.module.ts');
+    expect(appModule).toContain('RenderModule.forRoot(');
+    expect(appModule).not.toMatch(/,\s*,/);
+  });
+
   it('adds a starter layout and /welcome page wired into the root module', () => {
     const projectDir = createProject({
       appModuleTs: `import { Module } from '@nestjs/common';
