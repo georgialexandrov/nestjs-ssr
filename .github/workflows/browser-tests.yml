@@ -96,53 +96,28 @@ jobs:
   # the only job that exercises init's install and the scripts it writes:
   # where a broken `start:prod` on Nest 11 and a dev runner that never started
   # after `pnpm build` went unnoticed through 0.4.0.
+  # Which scenarios run here: test/cli-init/scenarios.json, entries whose
+  # `run` includes `ci`. One list for verify, CI and the post-publish check.
+  fresh-project-scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: list
+        run: |
+          echo "matrix=$(jq -c '[.scenarios[] | select(.run | index("ci")) | {id, env}]' packages/react/test/cli-init/scenarios.json)" >> "$GITHUB_OUTPUT"
+
   fresh-project:
+    needs: fresh-project-scenarios
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
     strategy:
       fail-fast: false
       matrix:
-        nest: [11, 12]
-        builder: [tsc, swc]
-        # A real dimension, so the include below adds a job rather than
-        # merging into nest 12 / tsc.
-        observe: ['on']
-        # pinned: the CLI in our lockfile (reproducible). latest: the newest
-        # @nestjs/cli from npm, what a user runs today; it alone sees an
-        # upstream template change like the one that broke v0.4.5.
-        cli: [pinned]
-        # flags: init gets every answer on the command line. terminal: init
-        # runs in a pseudo-terminal under `pnpm exec`, as a person types it;
-        # on Linux pnpm 12 cannot pass the keyboard through, and init must
-        # say so instead of waiting forever.
-        init: [flags]
-        include:
-          - nest: 12
-            builder: tsc
-            observe: 'on'
-            cli: pinned
-            init: terminal
-          # webpack bundles the app, so it takes a different restart path.
-          - nest: 11
-            builder: webpack
-            observe: 'on'
-            cli: pinned
-          # `nest new` adds @nestjs/observe unless told not to (the default a
-          # person gets by pressing Enter; the matrix above runs it). Its
-          # template once broke init, so the other answer is covered too.
-          - nest: 12
-            builder: tsc
-            observe: 'off'
-            cli: pinned
-          - nest: 12
-            builder: tsc
-            observe: 'on'
-            cli: latest
-          - nest: 11
-            builder: tsc
-            observe: 'on'
-            cli: latest
+        scenario: ${{ fromJSON(needs.fresh-project-scenarios.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -163,15 +138,13 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/react
 
-      - name: Fresh Nest ${{ matrix.nest }} app (${{ matrix.builder }}, observe ${{ matrix.observe }}, ${{ matrix.cli }} CLI, init ${{ matrix.init || 'flags' }})
-        run: pnpm test:cli-init
+      - name: Scenario ${{ matrix.scenario.id }}
+        run: |
+          eval "$(jq -r 'to_entries[] | "export \(.key)=\(.value | @sh)"' <<< "$SCENARIO_ENV")"
+          pnpm test:cli-init
         working-directory: packages/react
         env:
-          NEST_MAJOR: ${{ matrix.nest }}
-          CLI_INIT_BUILDER: ${{ matrix.builder }}
-          CLI_INIT_OBSERVE: ${{ matrix.observe }}
-          CLI_INIT_NEST_CLI: ${{ matrix.cli }}
-          CLI_INIT_INTERACTIVE: ${{ matrix.init == 'terminal' && '1' || '' }}
+          SCENARIO_ENV: ${{ toJSON(matrix.scenario.env) }}
 
   # The example application itself: route splitting and hydration timing on
   # its production build, and the development loop (a view edit updates the

@@ -1,0 +1,117 @@
+{
+  "$comment": "Every way a person can set up a new app with @nestjs-ssr/react that we promise works. One list, read by `pnpm verify` (before every push), the fresh-project CI job (every PR, the build that Release publishes) and verify-published (the npm artifact right after publishing, with the latest Nest CLI). Each scenario runs test/cli-init/smoke.ts with its env; every scenario gets every check listed in RELEASE-CHECKS.md. `run` says where it runs: verify, ci, published. Add a scenario here when a new setup is supported or a user reports one broken; never delete one to get green.",
+  "scenarios": [
+    {
+      "id": "nest12-pnpm",
+      "title": "Nest 12, pnpm, Observe on (what `nest new` gives a person who presses Enter)",
+      "env": { "NEST_MAJOR": "12" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-pnpm-observe-off",
+      "title": "Nest 12, pnpm, Observe off",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_OBSERVE": "off" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest11-pnpm",
+      "title": "Nest 11, pnpm (its Jest brings a build script pnpm blocks)",
+      "env": { "NEST_MAJOR": "11" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-latest-cli",
+      "title": "Nest 12 from the newest @nestjs/cli on npm (catches upstream template changes)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_NEST_CLI": "latest" },
+      "run": ["verify", "ci"]
+    },
+    {
+      "id": "nest11-latest-cli",
+      "title": "Nest 11 from the newest @nestjs/cli@11 on npm",
+      "env": { "NEST_MAJOR": "11", "CLI_INIT_NEST_CLI": "latest" },
+      "run": ["ci"]
+    },
+    {
+      "id": "nest12-npm",
+      "title": "Nest 12, npm",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_PM": "npm" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-yarn",
+      "title": "Nest 12, Yarn classic (1.x)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_PM": "yarn" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-bun",
+      "title": "Nest 12, bun as package manager (Node runs the app)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_PM": "bun" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-swc",
+      "title": "Nest 12, SWC builder",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_BUILDER": "swc" },
+      "run": ["ci", "published"]
+    },
+    {
+      "id": "nest11-swc",
+      "title": "Nest 11, SWC builder",
+      "env": { "NEST_MAJOR": "11", "CLI_INIT_BUILDER": "swc" },
+      "run": ["ci"]
+    },
+    {
+      "id": "nest11-webpack",
+      "title": "Nest 11, webpack builder (bundles views, so a view edit restarts Nest)",
+      "env": { "NEST_MAJOR": "11", "CLI_INIT_BUILDER": "webpack" },
+      "run": ["ci", "published"]
+    },
+    {
+      "id": "nest12-stream",
+      "title": "Nest 12, streaming SSR (init --mode stream)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_MODE": "stream" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-fastify",
+      "title": "Nest 12, Fastify adapter",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_ADAPTER": "fastify" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest11-fastify",
+      "title": "Nest 11, Fastify adapter",
+      "env": { "NEST_MAJOR": "11", "CLI_INIT_ADAPTER": "fastify" },
+      "run": ["ci", "published"]
+    },
+    {
+      "id": "nest12-terminal",
+      "title": "Nest 12, init typed in a terminal (answers the render-mode prompt, or says why it cannot ask)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_INTERACTIVE": "1" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-no-examples",
+      "title": "Nest 12, init --no-examples (no starter pages)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_EXAMPLES": "off" },
+      "run": ["verify", "ci", "published"]
+    },
+    {
+      "id": "nest12-npx-docs",
+      "title": "Nest 12, the documented command: `npx @nestjs-ssr/react` with nothing installed first (needs the registry)",
+      "env": { "NEST_MAJOR": "12", "CLI_INIT_COMMAND": "npx" },
+      "run": ["published"]
+    },
+    {
+      "id": "nest12-npm-npx-docs",
+      "title": "Nest 12, npm, the documented command with nothing installed first (needs the registry)",
+      "env": {
+        "NEST_MAJOR": "12",
+        "CLI_INIT_PM": "npm",
+        "CLI_INIT_COMMAND": "npx"
+      },
+      "run": ["published"]
+    }
+  ]
+}

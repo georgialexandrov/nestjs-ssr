@@ -340,4 +340,3 @@ jobs:
             --body "The post-publish check installed $VERSION from npm into a fresh app from the latest Nest CLI and it failed: $RUN_URL
 
           $IMPACT"
-
