@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.4.6-rc.1
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.5...v0.4.6-rc.1)
+
+### 🩹 Fixes
+
+- **cli:** Don't leave a hole in imports after a trailing comma ([8726c3f](https://github.com/georgialexandrov/nestjs-ssr/commit/8726c3f))
+
+### 📦 Build
+
+- **deps:** Bump minor and patch versions across the workspace ([2bda319](https://github.com/georgialexandrov/nestjs-ssr/commit/2bda319))
+- **deps:** Drop citty, consola and escape-html ([4b40557](https://github.com/georgialexandrov/nestjs-ssr/commit/4b40557))
+
+### ✅ Tests
+
+- Gate every push on real apps, not unit tests ([3874d2e](https://github.com/georgialexandrov/nestjs-ssr/commit/3874d2e))
+- **examples:** Wait for the server render after a view edit ([0c23895](https://github.com/georgialexandrov/nestjs-ssr/commit/0c23895))
+- **cli:** Scaffold latest-CLI apps in a private temp directory ([cd4cbbf](https://github.com/georgialexandrov/nestjs-ssr/commit/cd4cbbf))
+
+### 🤖 CI
+
+- Never publish a version that has not worked as published ([503d191](https://github.com/georgialexandrov/nestjs-ssr/commit/503d191))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.5
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.4...v0.4.5)
