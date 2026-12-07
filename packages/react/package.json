@@ -177,7 +177,7 @@
     "devalue": "6.0.4"
   },
   "devDependencies": {
-    "@fastify/static": "10.1.11",
+    "@fastify/static": "11.0.0",
     "@microsoft/api-extractor": "7.60.2",
     "@nestjs/cli": "12.0.15",
     "@nestjs/cli-11": "npm:@nestjs/cli@11.0.24",
