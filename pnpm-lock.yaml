@@ -184,7 +184,7 @@ settings:
 overrides:
   '@nestjs-ssr/react': link:packages/react
   '@fastify/static': 11.0.0
-  '@nestjs/platform-fastify': 12.7.2
+  '@nestjs/platform-fastify': 12.6.3
   '@nestjs/platform-fastify>fastify': 5.12.10
   '@fastify/ajv-compiler>fast-uri': 3.1.9
   ajv>fast-uri: 3.1.9
@@ -264,14 +264,14 @@ importers:
         specifier: link:../../packages/react
         version: link:../../packages/react
       '@nestjs/common':
-        specifier: 12.7.2
-        version: 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
       '@nestjs/core':
-        specifier: 12.7.2
-        version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-express':
-        specifier: 12.7.2
-        version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)(supports-color@11.0.0)
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)(supports-color@11.0.0)
       http-proxy-middleware:
         specifier: 4.2.2
         version: 4.2.2(supports-color@11.0.0)
@@ -352,8 +352,8 @@ importers:
   packages/react:
     dependencies:
       '@nestjs/platform-fastify':
-        specifier: 12.7.2
-        version: 12.7.2(@fastify/static@11.0.0)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)
+        specifier: 12.6.3
+        version: 12.6.3(@fastify/static@11.0.0)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)
       devalue:
         specifier: 6.0.4
         version: 6.0.4
@@ -374,14 +374,14 @@ importers:
         specifier: npm:@nestjs/cli@11.0.24
         version: '@nestjs/cli@11.0.24(@swc/core@1.16.31)(@types/node@26.6.12)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(prettier@3.10.3)'
       '@nestjs/common':
-        specifier: 12.7.2
-        version: 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
       '@nestjs/core':
-        specifier: 12.7.2
-        version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-express':
-        specifier: 12.7.2
-        version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)(supports-color@11.0.0)
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)(supports-color@11.0.0)
       '@nestjs/schematics':
         specifier: 12.0.17
         version: 12.0.17(prettier@3.10.3)(typescript@7.0.2)
@@ -1131,8 +1131,8 @@ packages:
   '@fastify/merge-json-schemas@0.2.1':
     resolution: {integrity: sha512-OA3KGBCy6KtIvLf8DINC5880o5iBlDX4SxzLQS8HorJAbqluzLRn80UXU0bxZn7UOFhFgpRJDasfwn9nG4FG4A==}
 
-  '@fastify/middie@9.4.0':
-    resolution: {integrity: sha512-Usy7s1kd2PtJe6PNRa54uGomdOkZY6CJH0j9BMy6KfmPZ/+On7JBVSw2xYdOuKYKp9RPBTCmKHiiWxlVi83ENg==}
+  '@fastify/middie@9.3.9':
+    resolution: {integrity: sha512-rQurVm1gDVF+k5H0I+hpk7UEtldJ2SeHPyNnhuVcDjsAxla1vbQKCQjgqnmHUk9shqswZC7vZdx0gNMjF5YKeA==}
 
   '@fastify/proxy-addr@5.1.1':
     resolution: {integrity: sha512-zv07Y9GEuDsJPegZoDFd4SDWaZOW8N2pa0GSrYmKpId/tjt1Hgo3BjZBVjdVpfVrHaA+Qv5jawtS2O50J5xM9g==}
@@ -1680,8 +1680,8 @@ packages:
       webpack-node-externals:
         optional: true
 
-  '@nestjs/common@12.7.2':
-    resolution: {integrity: sha512-ixYeoVcHczGv77+LmNLxo452TKOxBGkXC0nTcsPPWOM+NNdwUeASwIhRmth3CHTwP/GiTenTbWvrfUwtXM6CUQ==}
+  '@nestjs/common@12.6.3':
+    resolution: {integrity: sha512-JRVLUHcammshqrMzWBNRsGNkHUM6H7HG3dTlye60F67HogVJE3zKYs/6rtTljL68prerKqB0sinh6M9Ch8MyIQ==}
     peerDependencies:
       class-transformer: '>=0.4.1'
       class-validator: '>=0.13.2'
@@ -1693,8 +1693,8 @@ packages:
       class-validator:
         optional: true
 
-  '@nestjs/core@12.7.2':
-    resolution: {integrity: sha512-6cEGT7QCZ7BsILxHaKG2LHU5+ICENLI7BN83vvUmpyWpXJJSxjCP69QIWe10pNzOtFOcQ1asmNi3WLanI30V/g==}
+  '@nestjs/core@12.6.3':
+    resolution: {integrity: sha512-q5wtXasSuBAlBbnNk542nvTZylTV5ew30hxNpzjbB4eA3kKjbHq+LBiNgSOjlin5gWE1f1C56Q8SI9qyU4XOKQ==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@nestjs/common': ^12.0.0
@@ -1711,15 +1711,15 @@ packages:
       '@nestjs/websockets':
         optional: true
 
-  '@nestjs/platform-express@12.7.2':
-    resolution: {integrity: sha512-3fSr3OwqINHJuIg0zd+V6/2aOLnfFyj0HNnej9k4t1nvHTqjVHd/KBOu9q3wavpgCm2HIzGWTahkPsqPSG/sXA==}
+  '@nestjs/platform-express@12.6.3':
+    resolution: {integrity: sha512-lvyUZbtp8VC7sksQHcUkLWJRlxyGvlYFptwZvQXcBw9r85MeX3XAJO/4ETQzFP4atxTIJ9qcT8prMESjmYv3xQ==}
     peerDependencies:
       '@nestjs/common': ^12.0.0
       '@nestjs/core': ^12.0.0
       rxjs: ^7.1.0
 
-  '@nestjs/platform-fastify@12.7.2':
-    resolution: {integrity: sha512-XvepBstRlV2qZOjGBFQ8Plopbecgr4JreTu8dOoxGG/f/QOk/UlfF4ox4yevnFbpQPd9v1E0xU4nR02hZnLQnQ==}
+  '@nestjs/platform-fastify@12.6.3':
+    resolution: {integrity: sha512-CeKhUR/L5yk/bsw66Nfw8sWRRh2ynl+erYzun4Wydl0oOoD9+OUls5noaeMaEiuhgnvK/CMr/GdNXCy0KKSyRw==}
     peerDependencies:
       '@fastify/multipart': ^10.1.0
       '@fastify/static': 11.0.0
@@ -4618,8 +4618,8 @@ packages:
   light-my-request@6.6.0:
     resolution: {integrity: sha512-CHYbu8RtboSIoVsHZ6Ye4cj4Aw/yg2oAFimlF7mNvfDV192LR7nDiKtSIfCuLT7KokPSTn/9kfVLm5OGN0A28A==}
 
-  light-my-request@6.8.4:
-    resolution: {integrity: sha512-As7TK6TLedSWqXyRhISJw2BHXYFsxI7CzmuX2nyJYsh3S7GRoVg/zXpAMbl4SY3Masq8wE/Y0n7a5SSpiNqFAQ==}
+  light-my-request@6.8.1:
+    resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -5496,8 +5496,8 @@ packages:
   set-cookie-parser@2.7.2:
     resolution: {integrity: sha512-oeM1lpU/UvhTxw+g3cIfxXHyJRc/uidd3yK1P242gzHds0udQBYzs3y8j4gCCW+ZJ7ad0yctld8RYO+bdurlvw==}
 
-  set-cookie-parser@4.1.0:
-    resolution: {integrity: sha512-xUuw8g+pNPd2igZY+VqbmZMgnycFUxzuHF/nGLUaFiDg7OulgS8zDv47yjd77qSJONz/WHb0VFqrN7e7gqHqWg==}
+  set-cookie-parser@3.2.3:
+    resolution: {integrity: sha512-bDO7NdAkLprNt3BNl3LAh0oVnOS5+WspzxOxiboo7vRIyTqj2pvFmNWYEFynSGQgpJ+7yG/9nc/aSG20UDBUpg==}
 
   setprototypeof@1.2.0:
     resolution: {integrity: sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==}
@@ -6940,7 +6940,7 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  '@fastify/middie@9.4.0':
+  '@fastify/middie@9.3.9':
     dependencies:
       '@fastify/error': 4.2.0
       fastify-plugin: 6.0.0
@@ -7514,7 +7514,7 @@ snapshots:
       - '@types/node'
       - prettier
 
-  '@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)':
+  '@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       file-type: 22.3.0(supports-color@11.0.0)
@@ -7527,10 +7527,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
-      '@nestjs/common': 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
-      '@standard-schema/spec': 1.1.0
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
       fast-safe-stringify: 2.1.1
       iterare: 1.2.1
       path-to-regexp: 8.4.2
@@ -7539,12 +7538,12 @@ snapshots:
       tslib: 2.9.1
       uid: 2.0.2
     optionalDependencies:
-      '@nestjs/platform-express': 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)(supports-color@11.0.0)
+      '@nestjs/platform-express': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)(supports-color@11.0.0)
 
-  '@nestjs/platform-express@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)(supports-color@11.0.0)':
+  '@nestjs/platform-express@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)(supports-color@11.0.0)':
     dependencies:
-      '@nestjs/common': 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
-      '@nestjs/core': 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
+      '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       cors: 2.8.6
       express: 5.3.0(supports-color@11.0.0)
       multer: 2.5.0
@@ -7554,17 +7553,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/platform-fastify@12.7.2(@fastify/static@11.0.0)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.7.2)(rxjs@7.8.2)':
+  '@nestjs/platform-fastify@12.6.3(@fastify/static@11.0.0)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.6.3)(rxjs@7.8.2)':
     dependencies:
       '@fastify/cors': 11.4.3
       '@fastify/formbody': 9.0.2
-      '@fastify/middie': 9.4.0
-      '@nestjs/common': 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
-      '@nestjs/core': 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@fastify/middie': 9.3.9
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0)
+      '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       fast-querystring: 1.1.2
       fastify: 5.12.10
       find-my-way: 9.10.2
-      light-my-request: 6.8.4
+      light-my-request: 6.8.1
       path-to-regexp: 8.4.2
       rxjs: 7.8.2
       tslib: 2.9.1
@@ -10371,12 +10370,12 @@ snapshots:
       process-warning: 4.0.1
       set-cookie-parser: 2.7.2
 
-  light-my-request@6.8.4:
+  light-my-request@6.8.1:
     dependencies:
       '@fastify/deepmerge': 3.2.4
       cookie: 2.0.2
       process-warning: 5.1.0
-      set-cookie-parser: 4.1.0
+      set-cookie-parser: 3.2.3
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -11253,7 +11252,7 @@ snapshots:
 
   set-cookie-parser@2.7.2: {}
 
-  set-cookie-parser@4.1.0: {}
+  set-cookie-parser@3.2.3: {}
 
   setprototypeof@1.2.0: {}
 
