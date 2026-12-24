@@ -22,7 +22,8 @@ round-robin:
 request. A local `perf:http` A/B on 2026-10-04 (two runs per arm, not the
 interleaved harness above) put SSR `/recipes` at 101–102 µs CPU/request without
 it and 106–108 µs with it, about 5% more; the CI gate ratio stays within budget
-(0.44 against a 0.40 minimum). Re-measure with the harness before 0.4.0.
+(0.44 against a 0.40 minimum). The table has not been
+re-measured with that harness since, so expect SSR rows to be up to 5% slower.
 
 Percentages are against 0.3.31. Measured 2026-09-29 on `examples/minimal`, one
 interleaved harness, 4 arms (0.3.31, 0.4-before-Group-2, 0.4-with-Group-2-as-shipped,

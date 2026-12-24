@@ -26,10 +26,16 @@ export interface NavigateOptions {
 /** How long a prefetched segment may be used for the navigation it was for. */
 const PREFETCH_TTL_MS = 10_000;
 
+/** A validated segment, and where the server redirected the request, if it did. */
+interface FetchedSegment {
+  segment: SegmentResponse;
+  redirectedTo?: string;
+}
+
 /** Segments fetched ahead of a navigation, by URL and current layouts. */
 const prefetched = new Map<
   string,
-  { at: number; response: Promise<SegmentResponse> }
+  { at: number; response: Promise<FetchedSegment> }
 >();
 
 /**
@@ -149,8 +155,10 @@ export async function navigate(
     // to a hover/focus that may never turn into a click, and aborting it here
     // would leave a rejected promise in the prefetch cache for a later click
     // on the same link to trip over.
-    const response = await (takePrefetched(parsedUrl.href, currentLayouts) ??
-      fetchSegment(parsedUrl.href, currentLayouts, controller.signal));
+    const { segment: response, redirectedTo } = await (takePrefetched(
+      parsedUrl.href,
+      currentLayouts,
+    ) ?? fetchSegment(parsedUrl.href, currentLayouts, controller.signal));
 
     // A newer navigation started while this fetch was in flight. It already
     // owns the DOM; applying this response now would silently undo it.
@@ -206,11 +214,14 @@ export async function navigate(
       );
     }
 
-    // 7. Update history
+    // 7. Update history. After a redirect the page is the destination, so its
+    // URL is the one to show, copy and bookmark. As in a full navigation, the
+    // requested fragment carries over.
+    const shownUrl = redirectedTo ? redirectedTo + parsedUrl.hash : url;
     if (replace) {
-      history.replaceState({ url }, '', url);
+      history.replaceState({ url: shownUrl }, '', shownUrl);
     } else {
-      history.pushState({ url }, '', url);
+      history.pushState({ url: shownUrl }, '', shownUrl);
     }
 
     // 8. Update head — always, even without response.head: the destination
@@ -259,14 +270,16 @@ export function prefetch(url: string): void {
 
   const response = fetchSegment(parsedUrl.href, layouts);
   prefetched.set(key, { at: Date.now(), response });
-  response.then(loadSegmentModules).catch(() => prefetched.delete(key));
+  response
+    .then(({ segment }) => loadSegmentModules(segment))
+    .catch(() => prefetched.delete(key));
 }
 
 /** A fresh prefetched segment for this navigation, used once. */
 function takePrefetched(
   url: string,
   layouts: string[],
-): Promise<SegmentResponse> | undefined {
+): Promise<FetchedSegment> | undefined {
   const key = `${url}\n${layouts.join(',')}`;
   const entry = prefetched.get(key);
   prefetched.delete(key);
@@ -314,7 +327,7 @@ async function fetchSegment(
   url: string,
   currentLayouts: string[],
   signal?: AbortSignal,
-): Promise<SegmentResponse> {
+): Promise<FetchedSegment> {
   const res = await fetch(url, {
     headers: { 'X-Current-Layouts': currentLayouts.join(',') },
     signal,
@@ -351,7 +364,13 @@ async function fetchSegment(
     );
   }
 
-  return validation.value;
+  const destination = res.redirected ? resolveSameOriginUrl(res.url) : null;
+  return {
+    segment: validation.value,
+    redirectedTo: destination
+      ? destination.pathname + destination.search
+      : undefined,
+  };
 }
 
 /**

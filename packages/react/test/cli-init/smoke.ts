@@ -44,7 +44,12 @@ const LATEST_CLI =
   setting('CLI_INIT_NEST_CLI', ['pinned', 'latest'] as const) === 'latest';
 // CLI_INIT_PACKAGE=<version or dist-tag> installs @nestjs-ssr/react from the
 // npm registry instead of packing this checkout: the artifact users receive.
-const PUBLISHED_PACKAGE = process.env.CLI_INIT_PACKAGE?.trim() || undefined;
+// A dist-tag is resolved to its exact version first: pnpm 11+ resolves `latest`
+// to the newest release older than a day, so the nightly canary would test the
+// previous release the night after a new one, and report it as the new one.
+const PUBLISHED_PACKAGE = resolvePublished(
+  process.env.CLI_INIT_PACKAGE?.trim(),
+);
 // The pinned CLI scaffolds here, inside the repo: `nest new` resolves its
 // schematics collection from the working directory upward, and only here does
 // it find the pinned one. The latest CLI scaffolds in WORK_DIR directly.
@@ -302,14 +307,24 @@ function assertInitIsIdempotent(): void {
   }
 }
 
+function resolvePublished(requested: string | undefined): string | undefined {
+  if (!requested || /^\d+\.\d+\.\d+/.test(requested)) return requested;
+  const version = execFileSync(
+    'npm',
+    ['view', `@nestjs-ssr/react@${requested}`, 'version'],
+    { encoding: 'utf-8' },
+  ).trim();
+  if (!/^\d+\.\d+\.\d+\S*$/.test(version)) {
+    throw new Error(`npm has no @nestjs-ssr/react@${requested}: "${version}"`);
+  }
+  console.log(`@nestjs-ssr/react@${requested} is ${version}`);
+  return version;
+}
+
 function assertInstalledVersion(): void {
   // An exact version must be the one installed: registry propagation lag
   // must not quietly test an older release in its place.
-  if (
-    PUBLISHED_PACKAGE &&
-    /^\d+\.\d+\.\d+/.test(PUBLISHED_PACKAGE) &&
-    installedVersion() !== PUBLISHED_PACKAGE
-  ) {
+  if (PUBLISHED_PACKAGE && installedVersion() !== PUBLISHED_PACKAGE) {
     throw new Error(
       `Asked for @nestjs-ssr/react@${PUBLISHED_PACKAGE}, installed ${installedVersion()}`,
     );
