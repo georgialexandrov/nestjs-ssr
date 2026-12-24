@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.7-rc.1
+
+[compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.6...v0.4.7-rc.1)
+
+### 📦 Build
+
+- **deps:** Bump all dependencies and allow @fastify/static 11 ([222f396](https://github.com/georgialexandrov/nestjs-ssr/commit/222f396))
+- **deps:** Keep Nest on 12.6.3 until the 12.7 slowdown fix matures ([86b9b36](https://github.com/georgialexandrov/nestjs-ssr/commit/86b9b36))
+- **deps:** Pin @fastify/middie 9.4.0 for its security fix ([f670f54](https://github.com/georgialexandrov/nestjs-ssr/commit/f670f54))
+
+### 🏡 Chore
+
+- **ci:** Bump GitHub Actions to their latest patch and minor versions ([a99aba9](https://github.com/georgialexandrov/nestjs-ssr/commit/a99aba9))
+
+### ❤️ Contributors
+
+- Georgi Alexandrov <georgi@alexandrov.dev>
+
 ## v0.4.6
 
 [compare changes](https://github.com/georgialexandrov/nestjs-ssr/compare/v0.4.5...v0.4.6)
