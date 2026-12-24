@@ -14,7 +14,9 @@ overrides:
   # Exact pins. minimumReleaseAge (above) is 10080, so a range would resolve
   # to a release too new to install. Bump these as newer patches mature.
   '@fastify/static': '11.0.0'
-  '@nestjs/platform-fastify': '12.7.2'
+  # Same version as @nestjs/core. 12.7.0 to 12.7.3 cost about 25% more CPU per
+  # request (nestjs/nest#18965), so go from 12.6.3 straight to 12.7.4 or later.
+  '@nestjs/platform-fastify': '12.6.3'
   # Align the Nest adapter with the patched Fastify used by the test suite.
   '@nestjs/platform-fastify>fastify': '5.12.10'
   '@fastify/ajv-compiler>fast-uri': '3.1.9'
