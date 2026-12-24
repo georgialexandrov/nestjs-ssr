@@ -32,12 +32,12 @@
     "@commitlint/config-conventional": "21.3.0",
     "@size-limit/file": "14.3.0",
     "changelogen": "0.6.2",
-    "dependency-cruiser": "18.9.0",
-    "knip": "6.49.0",
-    "lefthook": "2.2.4",
-    "oxlint": "1.95.0",
+    "dependency-cruiser": "18.9.1",
+    "knip": "6.56.2",
+    "lefthook": "2.3.3",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "size-limit": "14.3.0",
     "typescript": "7.0.2",
     "vitepress": "1.6.4"
@@ -46,7 +46,7 @@
     "node": "^22.17.0 || ^24.0.0 || >=26.0.0",
     "pnpm": ">=12.0.0 <13.0.0"
   },
-  "packageManager": "pnpm@12.7.0",
+  "packageManager": "pnpm@12.30.1",
   "dependencies": {
     "@nestjs-ssr/react": "link:packages/react"
   }
