@@ -191,18 +191,27 @@ describe('navigate() overlapping-navigation safety', () => {
     const response = new Response(segment('Home'), { status: 200 });
     Object.defineProperties(response, {
       redirected: { value: true },
-      url: { value: `${window.location.origin}/destination` },
+      url: { value: `${window.location.origin}/destination?id=2` },
     });
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => response),
     );
 
-    await navigation.navigate('/redirect', { scroll: false });
+    const push = vi.spyOn(history, 'pushState');
+
+    await navigation.navigate('/redirect?from=1#details', { scroll: false });
 
     expect(document.querySelector('[data-outlet]')?.innerHTML).toBe(
       '<div>Home</div>',
     );
+    // The address bar shows the page that was loaded, not the one asked for.
+    expect(push).toHaveBeenCalledExactlyOnceWith(
+      { url: '/destination?id=2#details' },
+      '',
+      '/destination?id=2#details',
+    );
+    push.mockRestore();
   });
 
   it('a transition-failure retry cannot resurrect a stale navigation over a newer one', async () => {
