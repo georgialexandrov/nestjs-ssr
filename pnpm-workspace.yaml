@@ -19,6 +19,8 @@ overrides:
   '@nestjs/platform-fastify': '12.6.3'
   # Align the Nest adapter with the patched Fastify used by the test suite.
   '@nestjs/platform-fastify>fastify': '5.12.10'
+  # SNYK-JS-FASTIFYMIDDIE-23050805; Nest 12.7.1 and later depend on 9.4.0.
+  '@fastify/middie': '9.4.0'
   '@fastify/ajv-compiler>fast-uri': '3.1.9'
   'ajv>fast-uri': '3.1.9'
   'fast-json-stringify>fast-uri': '4.2.4'
